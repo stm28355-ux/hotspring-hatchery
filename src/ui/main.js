@@ -121,7 +121,7 @@ function dress() { // 文とボタンを、今の形に合わせる
   if (play1 && match) { kind = 'match'; list = [['cancel', 'やめる'], ['fight', 'いどむ', match.res.win, true]]; } else if (play1 && s.late && !anim) { kind = 'late'; list = [['dayback', '1日もどす'], ...(ui.canWin >= 0 ? [] : [['giveup', 'おわる']])]; }
   if (screen === 'result') { const win = s.over === 'win'; kind = 'result'; const n = s.place + 1; list = win ? [['again', '同じ湯をもう一度'], ['map', '地図へ'], n < 6 ? ['next', `${PLACES[n].name}へ`, true, true] : ['other', 'ちがう番人で遊ぶ', true, true]] : [['back', '1日もどす'], ['map', '地図へ'], ['again', '同じ湯をもう一度', true, true]]; }
   if (D.act !== kind) D.act = kind;
-  { const z = anim ? '1' : ''; if (D.moving !== z) D.moving = z; }
+  { const z = anim || intro ? '1' : ''; if (D.moving !== z) D.moving = z; }
   { const e = $('#say i'), left = s ? s.days - s.day + 1 : 0, z = play1 && !s.late ? `あと${left}日` : ''; if (e.textContent !== z) { e.textContent = z; e.className = left <= 3 ? 'few' : ''; } }
   const two = play1 && a && b && !match && !anim; if (D.two !== (two ? '1' : '')) D.two = two ? '1' : ''; { const r = $('#say').getBoundingClientRect(); ui.tray = r.width ? { x: r.left, y: r.top, w: r.width - 6, h: r.height } : null; }
   const html = list.map(([id, n, ok = true, main]) => `<button data-act="${id}" ${main ? 'data-main' : ''} ${ok ? '' : 'disabled'}>${n}</button>`).join(''); if (acts.dataset.html !== html) { acts.dataset.html = html; acts.innerHTML = html; }
@@ -250,7 +250,7 @@ function frame(ms) {
     if (ui.leaving && !anim) { ui.leaving.t += dt; if (ui.leaving.t > 1.5) ui.leaving = null; } placeMons(dt); const quiet = anim || match || intro; V.play(c, w, h, s, { ...ui, hop: hopNow, hover: quiet ? null : ui.hover }, T); hits = V.hits;
     if (match) { drawMatch(c, w, h, { mine: match.mine, foe: match.foeRings, lm: match.lm, lf: match.lf, res: match.res, boss: match.boss, seat: match.seat }, T); hits = hits.filter((q) => (q.act === 'ring' || q.act === 'head') && s.bath.includes(q.id)); }
     drawHand(c, h); drawNews(c, w, h, dt);
-    if (document.body.dataset.moving !== (anim ? '1' : '')) dress(); // 動きの始めと終わりに、文と帯を合わせる
+    if (document.body.dataset.moving !== (anim || intro ? '1' : '')) dress(); // 動きの始めと終わりに、文と帯を合わせる
     if (anim) { const A = anim, sp = settings.fast ? 1.7 : 1, from = A.t; A.t += dt * sp; for (const [q, name, n] of cues(A)) if (q >= Math.max(from, A.done) && q < A.t) play(name, n); if (A.kind === 'birth') { const i = s.bath.indexOf(A.ids[0]), o = V.L.own[Math.max(0, i)]; A.to = { x: o.x, y: o.y, r: V.L.rOf(A.kid.rings.length) }; drawBirth(c, w, h, A, T, V.pal); } else drawFight(c, w, h, A, T, V.pal); if (A.t >= A.T.end) endAnim(); }
     if (intro) drawIntro(c, w, h, dt);
   }
