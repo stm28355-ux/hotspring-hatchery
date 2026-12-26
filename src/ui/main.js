@@ -17,9 +17,9 @@ import { menuTick, pad, startMenu } from './menu.js';
 import { nextOf } from './near.js';
 import { nudge, watch } from '../core/features.js';
 import { fitCanvas } from './canvas.js';
-import { flag, makeView, poolIcon, stool, text, FONT } from './view.js';
+import { flag, flower, makeView, poolIcon, stool, text, FONT } from './view.js';
 import { ancestors, birthPlan, drawBirth, drawFight, drawFog, drawMap, drawMatch, drawTree, fightPlan } from './show.js';
-import { BOSS_ACC, coat, setDpr, star } from './look.js';
+import { BOSS_ACC, coat, digits, monster, setDpr, star } from './look.js';
 import { steam } from './scenery.js';
 import { man, time } from './format.js';
 
@@ -81,8 +81,16 @@ function bathe(pool) {
   const fresh = L.kids.map((k) => speciesOf(k.rings)).filter((q) => !rec.book.includes(q)); rec.book = [...new Set([...rec.book, ...fresh])];
   anim = { kind: 'birth', t: 0, kid, T: birthPlan(kid, pool), look: V.look(s, kid.id), looks: [la, lb], cut, fresh: L.fresh.length > 0, twin: L.kids.length > 1, ids: L.kids.map((k) => k.id), done: 0, flowers: L.flowers, gone: s.gone.filter((q) => old.has(q)).map((q) => ({ id: q, ...old.get(q), t: 0 })) }; ui.hide = new Set(anim.ids); ui.anim = anim; persist(); refresh();
 }
-function challenge(foe) { const b = ui.can[foe]; if (!b) return; ui.sel = { a: null, b: null }; match = { foe, m: b.id }; play('tap'); setMatch(); }
-function setMatch() { const f = s.foes[match.foe], r = s.all[match.m].r; Object.assign(match, { mine: r, foeR: f.rings, res: G.duel(r, f), seat: f.seat, lm: { ...V.look(s, match.m), acc: 'towel' }, lf: V.foeLook(s, match.foe), boss: !!f.boss }); match.foeRings = f.rings; dress(); }
+function challenge(foe) {
+  const b = ui.can[foe]; if (!b) return; const keep = ui.sel; let kid = null; ui.sel = { a: null, b: null };
+  if (keep.a && keep.b && !b.r.win) { // コブを2つ選んでいて、生まれる子なら勝てる時は、その子の図を見せる（さめない湯から）
+    const A = s.all[keep.a.id].r, B = s.all[keep.b.id].r; kid = G.poolsOpen(s).sort((x, y) => POOLS[x].cool - POOLS[y].cool).flatMap((pool) => breed(A, keep.a.i, B, keep.b.j, pool).map((k) => ({ pool, r: k.rings }))).find((k) => G.duel(k.r, s.foes[foe]).win) ?? null;
+  }
+  match = { foe, m: b.id, keep, kid }; play('tap'); setMatch();
+}
+function closeMatch() { if (match?.keep) ui.sel = match.keep; match = null; } // やめると、選んでいた2つのコブに戻る
+function born() { const M = match; if (!M?.kid) return; closeMatch(); bathe(M.kid.pool); }
+function setMatch() { const f = s.foes[match.foe], r = match.kid?.r ?? s.all[match.m].r; Object.assign(match, { mine: r, foeR: f.rings, res: G.duel(r, f), seat: f.seat, cushion: f.cushion, lm: { ...V.look(s, match.kid ? match.keep.a.id : match.m), acc: 'towel' }, lf: V.foeLook(s, match.foe), boss: !!f.boss }); match.foeRings = f.rings; dress(); }
 function fight() {
   if (!match?.res.win) return; const M = match, f = s.foes[M.foe]; if (!act({ t: 'fight', m: M.m, foe: M.foe })) return; match = null; addCount(rec, 'win');
   const old = new Map([...ui.spots].map(([k, o]) => [k, { ...o }])), gone = (s.gone ?? []).filter((q) => old.has(q)).map((q) => ({ id: q, ...old.get(q), t: 0 }));
@@ -94,7 +102,7 @@ function endAnim() {
   if (A.kind === 'fight') { if (A.boss) { finish(); return; } play('splash'); ui.leaving = A.gone?.[0] ?? null; news = A.pool ? { t: 0, pool: A.pool, at: A.at } : { t: 0, flower: 1 }; ui.hop.set(A.id, 1.6); }
   refresh();
 }
-function undo() { if (anim) return; if (match) { match = null; dress(); return; } if (ui.sel.a) { clear(); return; } if (!hist.length) return; if (act({ t: 'undo' })) { play('undo'); addCount(rec, 'undo'); news = null; } }
+function undo() { if (anim) return; if (match) { closeMatch(); dress(); return; } if (ui.sel.a) { clear(); return; } if (!hist.length) return; if (act({ t: 'undo' })) { play('undo'); addCount(rec, 'undo'); news = null; } }
 // 日がくれた後の「1日もどす」：力くらべもまとめて戻して、さいごの日の朝まで
 function dayBack() { while (hist.length && (s.over || s.late)) act({ t: 'undo' }); play('undo'); news = null; match = null; refresh(); }
 function finish() {
@@ -116,9 +124,9 @@ function dress() { // 文とボタンを、今の形に合わせる
   const play1 = screen === 'play' && s; const { a, b } = ui.sel;
   if (play1 && !sayT) {
     const nt = G.nextTask(s), tip = nudge(rec.miss, s);
-    if (match) put(match.res.win ? 'この子なら 勝てる' : match.res.strong ? '長くて 席に入れない' : 'この子では たりない', match.res.win ? '勝つと、仲間になる' : '右の子を押すと替わる'); else if (a && b) put('湯を選ぶと、生まれる', ''); else if (a) put('つなぐ相手のコブを押す', '金の輪は、合体するコブ'); else if (nt.id === 'breed') put(ui.pairs.size ? 'コブを押すか、引っぱる' : '同じコブがない', tip?.tell ?? (ui.pairs.size ? 'きらきらは、合体できる' : '強い子どうしをつなぐ')); else put(nt.text, nt.id === 'late' ? 'もう生まれない。もどせる' : '旗の湯を押すと、力くらべ');
+    if (match) put(match.kid ? '生めば、勝てる' : match.res.win ? 'この子なら 勝てる' : match.res.strong ? (match.res.over ? '長くて 席に入れない' : '座布団の色が ちがう') : 'この子では たりない', match.kid ? '生んでから、もう1度いどむ' : match.res.win ? (match.boss ? '勝つと、てっぺんの湯へ' : '勝つと、仲間になる') : '右の子を押すと替わる'); else if (a && b) put('湯を選ぶと、生まれる', ''); else if (a) put('つなぐ相手のコブを押す', '金の輪は、合体するコブ'); else if (nt.id === 'breed') put(ui.pairs.size ? 'コブを押すか、引っぱる' : '同じコブがない', tip?.tell ?? (ui.pairs.size ? 'きらきらは、合体できる' : '強い子どうしをつなぐ')); else put(nt.text, nt.id === 'late' ? 'もう生まれない。もどせる' : '旗の湯を押すと、力くらべ');
   }
-  if (play1 && match) { kind = 'match'; list = [['cancel', 'やめる'], ['fight', 'いどむ', match.res.win, true]]; } else if (play1 && s.late && !anim) { kind = 'late'; list = [['dayback', '1日もどす'], ...(ui.canWin >= 0 ? [] : [['giveup', 'おわる']])]; }
+  if (play1 && match) { kind = 'match'; list = [['cancel', 'やめる'], match.kid ? ['born', 'この子を 生む', true, true] : ['fight', 'いどむ', match.res.win, true]]; } else if (play1 && s.late && !anim) { kind = 'late'; list = [['dayback', '1日もどす'], ...(ui.canWin >= 0 ? [] : [['giveup', 'おわる']])]; }
   if (screen === 'result') { const win = s.over === 'win'; kind = 'result'; const n = s.place + 1; list = win ? [['again', '同じ湯をもう一度'], ['map', '地図へ'], n < 6 ? ['next', `${PLACES[n].name}へ`, true, true] : ['other', 'ちがう番人で遊ぶ', true, true]] : [['back', '1日もどす'], ['map', '地図へ'], ['again', '同じ湯をもう一度', true, true]]; }
   if (D.act !== kind) D.act = kind;
   { const z = anim || intro ? '1' : ''; if (D.moving !== z) D.moving = z; }
@@ -129,7 +137,7 @@ function dress() { // 文とボタンを、今の形に合わせる
   if (play1) { const r = $('#read'), t = `${s.day}日め。${s.foes.filter((f) => !f.out).length}匹の相手がのこっている。手持ち ${s.bath.map((id) => man(sumOf(s.all[id].r))).join('、')}`; if (r.textContent !== t) r.textContent = t; }
 }
 const COMMAND = {
-  swap, undo, fight, cancel: () => { match = null; play('off'); dress(); }, book: () => openBook(rec.book), help: () => openGlossary('cycle'), set: () => openSettings(),
+  swap, undo, fight, cancel: () => { closeMatch(); play('off'); dress(); }, born, book: () => openBook(rec.book), help: () => openGlossary('cycle'), set: () => openSettings(),
   map: () => { play('tap'); if (screen === 'play') saveRecords(rec); go('map'); }, giveup: () => { if (act({ t: 'end' })) finish(); }, again: () => { play('tap'); begin(s.place, true); }, dayback: () => dayBack(), next: () => { play('tap'); enterPlace(s.place + 1); }, other: () => { play('tap'); begin(s.place); },
   back: () => { runs.runs[s.place].over = false; go('play'); dayBack(); },
 };
@@ -169,7 +177,7 @@ function press(h, p) {
   if (screen !== 'play') return;
   if (intro) { intro.t = Math.max(intro.t, 9); return; }
   if (anim) { hurry(); return; }
-  if (match) { if (h && (h.act === 'ring' || h.act === 'head') && s.bath.includes(h.id)) { match.m = h.id; ui.hop.set(h.id, 1); play('pick'); setMatch(); } else if (h?.act === 'foe') { if (h.i !== match.foe) challenge(h.i); } return; }
+  if (match) { if (h && (h.act === 'ring' || h.act === 'head') && s.bath.includes(h.id)) { match.m = h.id; match.kid = match.keep = null; ui.hop.set(h.id, 1); play('pick'); setMatch(); } else if (h?.act === 'foe') { if (h.i !== match.foe) challenge(h.i); } return; }
   if (!h) { clear(); return; }
   note('盤', h.act === 'ring' ? `コブ:${h.id}:${h.i}` : h.act === 'pool' || h.act === 'cold' ? `湯:${h.id}` : h.act === 'foe' ? `番人:${h.i}` : `${h.act}:${h.id}`);
   sayT = 0;
@@ -190,7 +198,7 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () =>
 cv.addEventListener('pointerleave', () => { if (!down) mouse = null; });
 cv.addEventListener('contextmenu', (e) => { e.preventDefault(); if (screen === 'play' && !anim) { const h = hitAt(at(e)); if (h && (h.act === 'ring' || h.act === 'head') && s.bath.includes(h.id) && ui.leaver) packUp(h.id); else if (match) COMMAND.cancel(); else clear(); } });
 const packUp = (id) => { if (ui.leaver && act({ t: 'pack', m: id })) { play('tap'); say('つぎは、この子が旅に出る'); } };
-document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.disabled || el.closest('.dlg')) return; wake(); if (intro) intro = null; if (anim) { hurry(); return; } sayT = 0; if (['book', 'help', 'set'].includes(el.dataset.act)) play('tap'); COMMAND[el.dataset.act]?.(); });
+document.addEventListener('click', (e) => { const el = e.target.closest('button[data-act]'); if (!el || el.disabled || el.closest('.dlg')) return; wake(); if (intro) intro = null; if (anim) { hurry(); return; } sayT = 0; if (['book', 'help', 'set'].includes(el.dataset.act)) play('tap'); COMMAND[el.dataset.act]?.(); });
 
 // 矢印キー・コントローラー：押す所を順に選ぶ
 const rects = () => [...hits.filter((h) => h.act !== 'head').map((h) => ({ h, left: h.x, top: h.y, right: h.x + h.w, bottom: h.y + h.h })), ...[...document.querySelectorAll('#acts button, #tools button')].filter((b) => !b.disabled && b.getClientRects().length).map((el) => { const r = el.getBoundingClientRect(); return { el, left: r.left, top: r.top, right: r.right, bottom: r.bottom }; })];
@@ -215,9 +223,10 @@ function placeMons(dt) { // 手持ちが並び直す時は、すべって動く
 }
 const hopNow = new Map();
 function drawNews(c, w, h, dt) {
-  if (!news) return; news.t += dt; const u = news.t, k = Math.min(1, u * 5) * Math.min(1, Math.max(0, 3.6 - u) * 3); if (u > 3.6) { news = null; return; }
+  if (!news) return; news.t += dt; const u = news.t, end = news.pool ? 2.4 : 3, k = Math.min(1, u * 5) * Math.min(1, Math.max(0, end - u) * 3); if (u > end || (s.late && !news.pool)) { news = null; return; }
   const q = Math.max(12, h * 0.026); c.save(); c.globalAlpha = k;
-  if (news.pool) { const P = POOLS[news.pool], W = w * 0.31, H = q * 5, x = Math.min(w * 0.49 - W, Math.max(w * 0.01, news.at.x - W / 2)), y = Math.max(h * 0.02, news.at.y - h * 0.17 - H); c.beginPath(); c.roundRect(x, y, W, H, 6); c.fillStyle = '#1f6480'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); poolIcon(c, news.pool, x + H * 0.48, y + H * 0.5, H * 0.3, T); text(c, news.warm ? `${P.name}が あたたまった` : `${P.name}が あいた`, x + H * 0.95, y + H * 0.32, q * 1.25, '#fff3a8', { a: 'left' }); text(c, P.tell2, x + H * 0.95, y + H * 0.69, q, '#fff', { a: 'left' }); } else text(c, `${news.why ? `${news.why} → ` : ''}湯の花 ＋${news.flower}`, w * 0.66, h * 0.118 - Math.min(1, u * 2) * 4, q * 1.2, '#ffe07a', { line: '#8a3a5c', a: 'left' });
+  if (news.pool) { const P = POOLS[news.pool], W = w * 0.31, H = q * 5, x = Math.min(w * 0.49 - W, Math.max(w * 0.01, news.at.x - W / 2)), y = news.at.y < h * 0.52 ? news.at.y + h * 0.05 : news.at.y - h * 0.12 - H; // ぬしを隠さない側に出す
+    c.beginPath(); c.roundRect(x, y, W, H, 6); c.fillStyle = '#1f6480'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); poolIcon(c, news.pool, x + H * 0.48, y + H * 0.5, H * 0.3, T); text(c, news.warm ? `${P.name}が あたたまった` : `${P.name}が あいた`, x + H * 0.95, y + H * 0.32, q * 1.25, '#fff3a8', { a: 'left' }); text(c, P.tell2, x + H * 0.95, y + H * 0.69, q, '#fff', { a: 'left' }); } else text(c, `${news.why ? `${news.why} → ` : ''}湯の花 ＋${news.flower}`, w * 0.66, h * 0.118 - Math.min(1, u * 2) * 4, q * 1.2, '#ffe07a', { line: '#8a3a5c', a: 'left' });
   c.restore();
 }
 function drawHand(c, h) { // さいしょだけ：押す所を手の絵で
@@ -229,17 +238,21 @@ function drawIntro(c, w, h, dt) { // 場所の始まり：のれん
   intro.t += dt; const u = intro.t, add = NEWS[s.place], end = add && !rec.best[s.place] ? 6 : 2.7; if (u > end) { intro = null; return; } const k = u < 0.25 ? u / 0.25 : u > end - 0.35 ? Math.max(0, (end - u) / 0.35) : 1, q = Math.max(14, h * 0.036), H = h * (add ? 0.6 : 0.42), y = -H * (1 - k), f = add ? 0.7 : 1;
   c.save(); c.shadowColor = '#0006'; c.shadowBlur = 20; for (let i = 0; i < 5; i++) { const x = w * 0.18 + i * w * 0.128, sw = Math.sin(T * 2 + i) * 5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w * 0.126, y); c.lineTo(x + w * 0.126 + sw, y + H); c.quadraticCurveTo(x + w * 0.063 + sw, y + H + 10, x + sw, y + H); c.closePath(); c.fillStyle = '#1f6480'; c.fill(); } c.restore(); c.fillStyle = '#6a3b16'; c.fillRect(w * 0.16, y - 4, w * 0.68, 12);
   text(c, PLACES[s.place].name, w / 2, y + H * 0.34 * f, q * 2.3, '#fff'); text(c, `日数は ${s.days}日`, w / 2, y + H * 0.62 * f, q * 1.05, '#fff3a8'); text(c, G.GOAL, w / 2, y + H * 0.82 * f, Math.min(q * 0.8, (w * 0.6) / G.GOAL.length), '#fff');
-  if (add) { const Y = y + H * 0.8, R = h * 0.045; c.beginPath(); c.roundRect(w * 0.22, Y - R * 1.75, w * 0.56, R * 3.5, 8); c.fillStyle = '#fffdf6'; c.fill(); const X = w * 0.3; if (add.seat) { for (let i = 0; i < add.seat; i++) stool(c, X + (i - (add.seat - 1) / 2) * R * 1.15, Y, R * 0.55); } else if (add.kind !== undefined) coat(c, ringOf(add.kind, 3), X, Y, R); else { c.beginPath(); c.ellipse(X, Y, R * 2, R * 1.1, 0, 0, TAU); c.fillStyle = '#2fb7c9'; c.fill(); poolIcon(c, add.pool, X, Y, R * 0.9, T); } text(c, add.name, w * 0.39, Y - R * 0.6, q * 1.05, '#c2301c', { a: 'left' }); text(c, add.text, w * 0.39, Y + R * 0.6, Math.min(q * 0.9, (w * 0.37) / add.text.length), '#4b3a2c', { a: 'left' }); }
+  if (add) { const Y = y + H * 0.8, R = h * 0.045; c.beginPath(); c.roundRect(w * 0.22, Y - R * 1.75, w * 0.56, R * 3.5, 8); c.fillStyle = '#fffdf6'; c.fill(); const X = w * 0.3; if (add.join) { [[-1.7, 0, 3, '8'], [-0.5, 0, 3, '8'], [1.7, 1, 4, '16']].forEach(([d, k, n, z]) => { coat(c, ringOf(k, n), X + d * R, Y, R * 0.72); digits(c, z, X + d * R, Y + R * 0.1, R * 0.72, '#174f7c'); }); text(c, '→', X + R * 0.6, Y, R * 0.9, '#c2301c'); } else if (add.seat) { const { seat: n, cushion: pad } = G.bossOf(s); for (let i = 0; i < n; i++) stool(c, X + (i - (n - 1) / 2) * R * 1.15, Y + R * 0.35, R * 0.52, { pad: i ? undefined : pad }); if (pad !== undefined) coat(c, ringOf(pad, 3), X - ((n - 1) / 2) * R * 1.15, Y - R * 0.65, R * 0.6); } else if (add.kind !== undefined) coat(c, ringOf(add.kind, 3), X, Y, R); else { c.beginPath(); c.ellipse(X, Y, R * 2, R * 1.1, 0, 0, TAU); c.fillStyle = '#2fb7c9'; c.fill(); poolIcon(c, add.pool, X, Y, R * 0.9, T); } text(c, add.name, w * 0.39, Y - R * 0.6, q * 1.05, '#c2301c', { a: 'left' }); text(c, add.text, w * 0.39, Y + R * 0.6, Math.min(q * 0.9, (w * 0.37) / add.text.length), '#4b3a2c', { a: 'left' }); }
 }
 // 場所ごとに、新しく出る物を1つだけ、のれんで見せる
-const NEWS = [{ seat: 5, name: 'ぬしの湯には 席がある', text: '席の数より長い子は、いどめない' }, { pool: 'niji', name: 'にじ湯と かがみ湯', text: 'つぎの日の長いチェインを、先に作れる' }, { kind: 3, name: 'ホシ', text: '数が同じなら、どの種とも合体する' }, { kind: 4, name: 'トゲ', text: 'はじけると、相手の先頭のコブを半分にする' }, { kind: 5, name: 'ラッパ', text: '力くらべで、すぐ後ろのコブが2倍になる' }, null];
+const NEWS = [{ join: true, name: '同じコブどうしを つなぐ', text: '合体して、1段大きいコブになる' }, { seat: true, name: 'ぬしの席に 座布団', text: '先頭のコブが 同じ色の子だけ、いどめる' }, { kind: 3, name: 'ホシ', text: '数が同じなら、どの種とも合体する' }, { kind: 4, name: 'トゲ', text: 'はじけると、相手の先頭のコブを半分にする' }, { kind: 5, name: 'ラッパ', text: '力くらべで、すぐ後ろのコブが2倍になる' }, null];
 const mapBoss = PLACES.map((_, i) => { const g = G.newGame({ place: i, seed: SEEDS[i][0][0] }), b = G.bossOf(g); return { rings: b.rings, look: { ...{ eye: [0, 3, 5, 2, 1, 4][i], mouth: i % 6, pat: i % 5, ph: i }, acc: BOSS_ACC[i] } }; });
 function drawResult(c, w, h) {
   const win = s.over === 'win', q = Math.max(13, h * 0.03), t = T - treeAt; V.ground(c, w, h, s.place, s.foes.length - 1); c.fillStyle = '#fffaf0e0'; c.fillRect(0, 0, w, h);
   const id = win ? s.hero : late?.id ?? s.bath[0], day = Math.min(s.day, s.days); drawTree(c, w, h, s, id, (x) => V.look(s, x), T, t);
-  text(c, win ? 'てっぺんの湯に ついた' : (late?.r.strong ? `強さは足りた。席に ${late.r.over}コブ 長い` : `ぬしまで、あと ${man(Math.ceil(late?.r.need ?? 0))} たりない`), w * 0.03, h * 0.062, q * 1.5, win ? '#d0402c' : '#3d6796', { a: 'left', line: '#fff' });
+  text(c, win ? (s.place === 5 ? '6つの湯の ぬしに ぜんぶ勝った！' : 'てっぺんの湯に ついた') : (late?.r.strong ? (late.r.over ? `強さは足りた。席に ${late.r.over}コブ 長い` : '強さは足りた。先頭のコブの色が ちがう') : `ぬしまで、あと ${man(Math.ceil(late?.r.need ?? 0))} たりない`), w * 0.03, h * 0.062, q * 1.5, win ? '#d0402c' : '#3d6796', { a: 'left', line: '#fff' });
   if (win) for (let i = 0; i < 3; i++) { const z = Math.min(1, Math.max(0, (t - 0.5 - i * 0.25) * 4)), on = i < starNow; c.beginPath(); star(w * 0.76 + i * q * 2.9, h * 0.066, q * 1.25 * (on ? 0.4 + z * 0.6 : 1))(c); c.closePath(); c.fillStyle = on && z > 0 ? '#ffcf3f' : '#e6ddcc'; c.fill(); c.strokeStyle = '#8a5a1c'; c.lineWidth = 2; c.stroke(); }
-  if (win) { const g = starDays(par, s.days); text(c, starNow === 3 ? `★3 は ${g.three}日まで` : starNow === 2 ? `★3 は ${g.three}日まで` : `★3 は ${g.three}日、★2 は ${g.two}日まで`, w * 0.97, h * 0.128, q * 0.8, '#8a5a1c', { a: 'right', line: '#fff' }); }
+  if (win) { const g = starDays(par, s.days); text(c, starNow === 3 ? `★3 は ${g.three}日まで` : starNow === 2 ? `★3 は ${g.three}日まで` : `★3 は ${g.three}日、★2 は ${g.two}日まで`, w * 0.73, h * 0.066, q * 0.8, '#8a5a1c', { a: 'right', line: '#fff' }); }
+  if (win && s.place === 5) { // さいごの場所：6匹のぬしが、はねて祝う。湯の花がふる
+    for (let i = 0; i < 26; i++) { const u = (t * (0.07 + (i % 5) * 0.012) + i * 0.382) % 1; c.globalAlpha = Math.min(1, t) * 0.9 * Math.sin(u * Math.PI); flower(c, w * ((i * 0.618) % 1) + Math.sin(t + i) * 14, h * u, h * (0.012 + (i % 3) * 0.004)); } c.globalAlpha = 1;
+    mapBoss.forEach((b, i) => { const L2 = i < 3, X = w * (L2 ? 0.075 + i * 0.105 : 0.705 + (i - 3) * 0.1), u = Math.min(1, Math.max(0, t * 1.4 - 0.6 - i * 0.18)), r = h * 0.0165; if (!u) return; c.globalAlpha = u; monster(c, b.rings, b.look, X + (L2 ? r * 2 : -r * 2), h * 0.7 - Math.abs(Math.sin(t * 4 + i * 1.1)) * h * 0.022 + (1 - u) * h * 0.05, r, { flip: L2, t: t + i, nums: false }); c.globalAlpha = 1; });
+  }
   const L = [[`${day}日`, 'かかった日'], [String(s.stats.births), '生まれた子'], [String(s.stats.chain), '最大チェイン'], [String(ancestors(s, id)), 'ご先祖']]; const y = h * 0.815; L.forEach(([v, n], i) => { const X = w * 0.5 + (i - 1.5) * w * 0.15; text(c, v, X, y, q * 1.35, '#4b3a2c', { f: `"Bahnschrift","Arial Narrow",${FONT}` }); text(c, n, X, y + q * 1.35, q * 0.72, '#8a7a66'); });
 }
 let hoverKey = '';
@@ -248,7 +261,7 @@ function frame(ms) {
   if (screen === 'title') { V.ground(c, w, h, 0, 4); for (const b of [V.L.boss, ...V.L.foes, V.L.maru, V.L.bath]) steam(c, b, T, 0.5, 5); if (fog.going) { fog.k -= dt * 1.15; if (fog.k <= 0) { fog = { k: 1, going: false, at: null }; const at0 = runs.at, r = at0 !== null && runs.runs[at0]; if (r && !r.over) { open(at0, r, false); go('play'); } else if (!rec.best[0]) enterPlace(0); else go('map'); return; } } drawFog(c, w, h, fog.k, fog.at, T); const px = Math.max(14, h * 0.034); if (!fog.going) { c.globalAlpha = 0.86 + 0.14 * Math.sin(T * 2.6); text(c, '窓を押すと、湯気が晴れる', w / 2, h * 0.88, px * 1.1, '#0b4f73', { line: '#fff' }); c.globalAlpha = 1; } hits = [{ act: 'title', name: '窓', x: 0, y: 0, w, h }]; } else if (screen === 'map') { hits = drawMap(c, w, h, T, { open: openTo(), best: rec.best, boss: mapBoss, hover: ui.hover?.act === 'place' ? ui.hover.i : -1 }, pic.k); } else if (screen === 'result') { hits = []; drawResult(c, w, h); } else {
     for (const [id, v] of ui.hop) { const n = v - dt * 3.4; if (n <= 0) { ui.hop.delete(id); hopNow.delete(id); } else { ui.hop.set(id, n); hopNow.set(id, Math.sin(Math.min(1, n) * Math.PI) * h * 0.022 * (v > 1 ? 1.6 : 1)); } }
     if (ui.leaving && !anim) { ui.leaving.t += dt; if (ui.leaving.t > 1.5) ui.leaving = null; } placeMons(dt); const quiet = anim || match || intro; V.play(c, w, h, s, { ...ui, hop: hopNow, hover: quiet ? null : ui.hover }, T); hits = V.hits;
-    if (match) { drawMatch(c, w, h, { mine: match.mine, foe: match.foeRings, lm: match.lm, lf: match.lf, res: match.res, boss: match.boss, seat: match.seat }, T); hits = hits.filter((q) => (q.act === 'ring' || q.act === 'head') && s.bath.includes(q.id)); }
+    if (match) { drawMatch(c, w, h, { mine: match.mine, foe: match.foeRings, lm: match.lm, lf: match.lf, res: match.res, boss: match.boss, seat: match.seat, cushion: match.cushion, kid: match.kid && POOLS[match.kid.pool].name }, T); hits = hits.filter((q) => (q.act === 'ring' || q.act === 'head') && s.bath.includes(q.id)); }
     drawHand(c, h); drawNews(c, w, h, dt);
     if (document.body.dataset.moving !== (anim || intro ? '1' : '')) dress(); // 動きの始めと終わりに、文と帯を合わせる
     if (anim) { const A = anim, sp = settings.fast ? 1.7 : 1, from = A.t; A.t += dt * sp; for (const [q, name, n] of cues(A)) if (q >= Math.max(from, A.done) && q < A.t) play(name, n); if (A.kind === 'birth') { const i = s.bath.indexOf(A.ids[0]), o = V.L.own[Math.max(0, i)]; A.to = { x: o.x, y: o.y, r: V.L.rOf(A.kid.rings.length) }; drawBirth(c, w, h, A, T, V.pal); } else drawFight(c, w, h, A, T, V.pal); if (A.t >= A.T.end) endAnim(); }
@@ -279,9 +292,11 @@ scene('ready', '勝てる番人がいる所', () => { put2(1, SEEDS[1][0][0], 0,
 scene('late', '日がくれた', () => { put2(0, SEEDS[0][0][0], 0, () => demo(99)); s = { ...s, late: true }; refresh(); });
 scene('lastday', 'さいごの日', () => { put2(1, SEEDS[1][0][0], 0, () => demo(5)); s = { ...s, day: s.days, foes: s.foes.map((f) => ({ ...f, rings: parse('W19 L19') })) }; refresh(); });
 scene('cold', 'さめた湯と、いっぱいの手持ち', () => { put2(1, SEEDS[1][0][0], 0, () => demo(6)); s = { ...s, cool: { maru: 0, soroi: 2, kagami: 3 }, flowers: 2, foes: s.foes.map((f, i) => (i < 2 ? { ...f, out: true, pool: ['soroi', 'kagami'][i] } : f)) }; refresh(); });
-scene('long', '一番長い子と、大きな数', () => { put2(5, SEEDS[5][0][0], 0, () => demo(12)); s = { ...s, all: { ...s.all }, bath: [...s.bath], flowers: 12, cool: { maru: 0, soroi: 0, naga: 0, niji: 0, fukure: 5 } }; s.bath.forEach((id, i) => { s.all[id] = { ...s.all[id], r: parse(['W19 L18 F17 S16 T15 R14 W13 L12 F11', 'F20 W19 L18 F17 W16 L15 F14', 'L3 W2', 'T12 R11 F10 F9 W8', 'S9 S8 S7'][i % 5]) }; }); s.foes = s.foes.map((f, i) => (i < 5 ? { ...f, out: true, pool: ['soroi', 'naga', 'niji', 'fukure', null][i] } : f)); refresh(); ui.sel = { a: { id: s.bath[0], i: 6 }, b: { id: s.bath[1], j: 1 } }; dress(); });
+scene('long', '一番長い子と、大きな数', () => { put2(5, SEEDS[5][0][0], 0, () => demo(12)); s = { ...s, all: { ...s.all }, bath: [...s.bath], flowers: 12, cool: { maru: 0, soroi: 0, toka: 0, niji: 0, fukure: 5 } }; s.bath.forEach((id, i) => { s.all[id] = { ...s.all[id], r: parse(['W19 L18 F17 S16 T15 R14 W13', 'F20 W19 L18 F17 W16 L15 F14', 'L3 W2', 'T12 R11 F10 F9 W8', 'S9 S8 S7'][i % 5]) }; }); s.foes = s.foes.map((f, i) => (i < 5 ? { ...f, out: true, pool: ['soroi', 'toka', 'niji', 'fukure', null][i] } : f)); refresh(); ui.sel = { a: { id: s.bath[0], i: 6 }, b: { id: s.bath[1], j: 1 } }; dress(); });
 const won = (place) => { put2(place, SEEDS[place][0][0], 0, () => demo(9)); const id = [...s.bath].sort((a, b) => sumOf(s.all[b].r) - sumOf(s.all[a].r))[0]; s = { ...s, over: 'win', hero: id }; };
 scene('win', '勝った所と家系図', () => { won(1); starNow = 3; treeAt = -9; go('result'); });
+scene('ending', '6つめのぬしに勝った所', () => { won(5); starNow = 2; treeAt = -9; go('result'); });
+scene('kid', '生まれる子なら勝てる番人の図', () => { put2(1, SEEDS[1][0][0], 0, () => demo(6)); pick2(); return () => { frame(16); const f = s.foes.findIndex((x, i) => !x.out && G.poolsOpen(s).some((p) => breed(s.all[ui.sel.a.id].r, ui.sel.a.i, s.all[ui.sel.b.id].r, ui.sel.b.j, p).some((k) => G.duel(k.rings, x).win)) && !ui.can[i]?.r.win); if (f >= 0) challenge(f); }; });
 scene('lose', '日が尽きた所', () => { won(0); s = { ...s, over: 'late' }; late = G.bestFor(s, s.foes.length - 1); if (late.r.win) late = { ...late, r: { ...late.r, need: 120 } }; treeAt = -9; go('result'); });
 scene('book', '図鑑', () => { go('map'); rec.book = Array.from({ length: 21 }, (_, i) => (i * 5) % 36); return () => openBook(rec.book); });
 scene('help', '遊び方と用語集', () => { go('map'); return () => openGlossary('cycle'); });

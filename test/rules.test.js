@@ -29,8 +29,7 @@ test('湯の力', () => {
   const run = parse('L5 W4 F3'); assert.equal(join(run, 2, parse('F3'), 0).chain, 3); // にじの並びは、数が1つずつ下がる体なら、しっぽから頭まで続く
   assert.equal(J('W3', 0, 'F2 L4', 0, 'fukure'), 'L4 W3 F5');
   assert.deepEqual(breed(parse('W3'), 0, parse('F1'), 0, 'kagami').map((k) => show(k.rings)), ['W3 F1', 'F1 W3']);
-  assert.equal(J('W4 F1 L3', 0, 'L1 W4 F2', 1, 'naga'), 'L5 F2 F1 L3 L1');
-  assert.equal(join(parse('W1 L3 W1 L3 W1 L3'), 5, parse('W1 L3 W1 L3 W1'), 0, 'naga').rings.length, 9);
+  assert.equal(J('F6 W5 F1 F4', 3, 'L2 F4 W1', 1, 'toka'), 'F6 F7'); assert.equal(J('W5 F1 F4', 2, 'L2 L3 W1', 1, 'toka'), 'W5 F4 L3');
   assert.equal(join(parse('W1 L3 W1 L3 W1 L3'), 5, parse('W1 L3 W1 L3 W1'), 0).rings.length, 7);
 });
 test('力くらべ：相性は2倍と半分、残った数で次へ進む', () => {

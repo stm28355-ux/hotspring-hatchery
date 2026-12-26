@@ -13,10 +13,12 @@ const dice = (seed) => { let s = seed >>> 0; return { r: () => { const [v, n] = 
 const calm = (rs) => { const out = []; for (const r of rs) { let x = r; while (out.length && fits(out[out.length - 1], x)) x = ring(kindOf(x), Math.max(1, levelOf(x) - 1) === levelOf(x) ? levelOf(x) + 1 : levelOf(x) - 1); out.push(x); } return out; };
 
 // 客：コブが2〜3つ。段は 1〜3 に、日数×0.6 を足す（後の日ほど大きいコブを連れて来る。小さいままだと、3日目から誰も親にしない）
-function guest(d, pl, day) {
+// 3日に1匹は、手持ちの一番大きいコブの1段下を1つ持って来る（top。後の日にも、客を親に選ぶ理由になる）
+function guest(d, pl, day, top = 0) {
   const n = 2 + d.int(2), lift = Math.floor(day * 0.6);
   const rs = [];
   for (let i = 0; i < n; i++) rs.push(ring(d.r() < 0.34 && pl.kinds.length > 3 ? d.pick(pl.kinds.slice(3)) : d.int(3), Math.min(20, pl.guest + d.int(3) + (d.r() < 0.6 ? lift : lift >> 1))));
+  if (top > 1) { const i = d.int(n); rs[i] = ring(d.int(3), Math.max(levelOf(rs[i]), Math.min(24, top - 1))); }
   return calm(rs);
 }
 // 番人・ぬし：合計がおよそ 2^power になるコブの列。主な種を1つ持つ
@@ -43,6 +45,8 @@ export function newGame({ place = 0, seed = 1, days = 0 } = {}) {
   const seats = (r, extra) => (extra === undefined || extra === null ? 0 : r.length + extra); // 席：いどむ子のコブの数の上限（0 はなし）
   foes.forEach((f, i) => { f.seat = i >= (pl.seatFrom ?? 0) ? seats(f.rings, pl.seat) : 0; });
   const boss = { rings: guard(d, pl, pl.boss, pl.bossLen + d.int(2), d.int(3), 0.74), boss: true, pool: null, out: false }; boss.seat = seats(boss.rings, pl.bossSeat);
+  // 座布団：ぬしに一番多い種に強い種。先頭のコブがこの種の子だけ、座れる
+  if (pl.cushion) { const many = [0, 1, 2].map((k) => boss.rings.filter((r) => kindOf(r) === k).length), k = many.indexOf(Math.max(...many)); boss.cushion = (k + 1) % 3; }
   const s = {
     v: SAVE_VERSION, place, seed, day: 1, days: days || pl.days, nextId: 1, all: {}, bath: [], guests: [], foes: [...foes, boss],
     cool: { maru: 0 }, flowers: 1, seen: [], over: null, pack: null,
@@ -104,7 +108,7 @@ export function act(s0, a) {
     const d = dice(s.seed2);
     s.guests = [...s.guests.slice(1), s.next];
     s.next = s.nextId++;
-    s.all[s.next] = { id: s.next, r: guest(d, PLACES[s.place], s.day), p: null, gen: 1 };
+    s.all[s.next] = { id: s.next, r: guest(d, PLACES[s.place], s.day, s.day % 3 === 0 ? Math.max(...s.bath.flatMap((q) => s.all[q].r.map(levelOf))) : 0), p: null, gen: 1 };
     s.seed2 = d.seed;
     if (s.day > s.days) s.late = true;   // さいごの日の夜：力くらべだけできる
     return s;
@@ -159,13 +163,13 @@ export function nextTask(s) {
   return { id: 'breed', text: 'コブを1つ押す' };
 }
 // いどむ：湯の席より長い子は入れない。over＝多いコブの数、strong＝席をのぞけば勝てる
-export function duel(rings, f) { const r = battle(rings, f.rings), over = f.seat ? Math.max(0, rings.length - f.seat) : 0; return { ...r, win: r.win && !over, strong: r.win, over }; }
+export function duel(rings, f) { const r = battle(rings, f.rings), over = f.seat ? Math.max(0, rings.length - f.seat) : 0, off = f.cushion !== undefined && kindOf(rings[0]) !== f.cushion && kindOf(rings[0]) !== K.HOSHI; return { ...r, win: r.win && !over && !off, strong: r.win, over, off }; }
 // だれが勝てるか。勝てる子がいなければ、いちばん惜しい子
 export function bestFor(s, foe) {
   let best = null;
   for (const id of s.bath) {
     const r = duel(s.all[id].r, s.foes[foe]);
-    if (!best || (r.win && !best.r.win) || (r.win === best.r.win && (r.win ? r.left > best.r.left : r.over !== best.r.over ? r.over < best.r.over && r.strong : r.need < best.r.need))) best = { id, r };
+    if (!best || (r.win && !best.r.win) || (r.win === best.r.win && (r.win ? r.left > best.r.left : r.over + r.off !== best.r.over + best.r.off ? r.over + r.off < best.r.over + best.r.off && r.strong : r.need < best.r.need))) best = { id, r };
   }
   return best;
 }

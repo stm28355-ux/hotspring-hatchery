@@ -80,20 +80,20 @@ export function drawMatch(c, w, h, M, t, L) {
   text(c, '力くらべ', X0 + W / 2, Y0 + h * 0.062, px * 1.35, '#2b6f8a');
   const r = Math.min(h * 0.036, (W * 0.485) / lengthOf(Math.max(5, Math.max(mine.length, foe.length)))), y = Y0 + h * 0.2, gap = r * 1.75;
   monster(c, foe, lf, X0 + W / 2 - gap, y, r, { flip: true, t }); monster(c, mine, lm, X0 + W / 2 + gap, y, r, { t: t + 1 });
-  text(c, boss ? 'ぬし' : '番人', X0 + W * 0.25, y + r * 2.1, px, '#8a5a34'); text(c, 'こちら', X0 + W * 0.75, y + r * 2.1, px, '#2b6f8a');
-  if (M.seat) { const R = px * 0.62; text(c, '席', X0 + W * 0.75 - (Math.max(M.seat, mine.length) / 2) * R * 1.9 - px, y + r * 3.45, px, '#8a5a34'); for (let i = 0; i < Math.max(M.seat, mine.length); i++) { const X = X0 + W * 0.75 + (i - (Math.max(M.seat, mine.length) - 1) / 2) * R * 1.9; if (i < M.seat) stool(c, X, y + r * 3.45, R, { on: i < mine.length }); else { c.strokeStyle = '#d0402c'; c.lineWidth = R * 0.3; const z = R * 0.5, Y = y + r * 3.45; c.beginPath(); c.moveTo(X - z, Y - z); c.lineTo(X + z, Y + z); c.moveTo(X + z, Y - z); c.lineTo(X - z, Y + z); c.stroke(); } } }
+  text(c, boss ? 'ぬし' : '番人', X0 + W * 0.25, y + r * 2.1, px, '#8a5a34'); text(c, M.kid ? '生まれる子' : 'こちら', X0 + W * (M.seat ? 0.6 : 0.75), y + r * 2.1, px, '#2b6f8a');
+  if (M.seat) { const R = px * 0.66, sy = y + r * 2.1; text(c, '席', X0 + W * 0.8 - (Math.max(M.seat, mine.length) / 2) * R * 1.9 - px * 0.7, sy, px, '#8a5a34'); for (let i = 0; i < Math.max(M.seat, mine.length); i++) { const X = X0 + W * 0.8 + (i - (Math.max(M.seat, mine.length) - 1) / 2) * R * 1.9; if (i < M.seat) stool(c, X, sy, R, { on: i < mine.length, pad: i ? undefined : M.cushion, bad: !i && res.off }); else { c.strokeStyle = '#d0402c'; c.lineWidth = R * 0.3; const z = R * 0.5, Y = sy; c.beginPath(); c.moveTo(X - z, Y - z); c.lineTo(X + z, Y + z); c.moveTo(X + z, Y - z); c.lineTo(X - z, Y + z); c.stroke(); } } }
   // ぶつかる順の札
   const n = res.steps.length, two = n > 7, cols = two ? Math.ceil(n / 2) : n, cw = Math.min(W * 0.94 / cols, h * 0.19), q = Math.min(cw * 0.3, h * (two ? 0.027 : 0.042));
   res.steps.forEach((s, k) => {
     const row = two && k >= cols ? 1 : 0, kk = row ? k - cols : k, tot = row ? n - cols : cols, x = X0 + W / 2 + (kk - (tot - 1) / 2) * cw, yy = Y0 + h * (two ? 0.4 + row * 0.225 : 0.49), aw = s.a2 > 0, bw = s.b2 > 0;
     const one = (ring, v, X, Y, win, sm) => { c.save(); c.globalAlpha = win ? 1 : 0.5; coat(c, ring, X, Y, q); digits(c, short(sm ? Math.ceil(v) : Math.floor(v)), X, Y + q * 0.13, q, COL[kindOf(ring)].line); c.restore(); if (!win) { c.strokeStyle = '#d0402c'; c.lineWidth = q * 0.24; c.lineCap = 'round'; const z = q * 0.36, a = X + q * 0.95, b = Y - q * 0.75; c.beginPath(); c.moveTo(a - z, b - z); c.lineTo(a + z, b + z); c.moveTo(a + z, b - z); c.lineTo(a - z, b + z); c.stroke(); } };
     one(foe[s.j], s.b, x, yy - q * 1.75, bw, true); one(mine[s.i], s.a, x, yy + q * 1.95, aw, false);
-    text(c, s.m === 2 ? '×2' : s.m === 0.5 ? '半分' : '・', x, yy + q * 0.12, q * (s.m === 1 ? 0.8 : 0.95), s.m === 2 ? '#d0402c' : s.m === 0.5 ? '#5b7fa8' : '#b9a78c');
+    text(c, s.m === 2 ? '×2' : s.m === 0.5 ? '半分' : '・', x, yy - q * 0.12, q * (s.m === 1 ? 0.8 : 1), s.m === 2 ? '#d0402c' : s.m === 0.5 ? '#3d6796' : '#b9a78c', { line: '#fffef8', lw: 0.5 });
     { const horn = (rs, i) => i > 0 && kindOf(rs[i - 1]) === K.RAPPA && kindOf(rs[i]) !== K.RAPPA, note = (z, X, Y, col) => text(c, z, X, Y, Math.max(9.5, q * 0.62), col); if (horn(foe, s.j)) note('ラッパ×2', x, yy - q * 3.35, '#a04a86'); if (horn(mine, s.i)) note('ラッパ×2', x, yy + q * 3.35, '#a04a86'); if (s.thorn) note(s.thorn === 'mine' ? 'トゲ：つぎの こちらが半分' : 'トゲ：つぎの相手が半分', x, yy + q * (s.thorn === 'mine' ? -3.35 : 3.35), '#5a5f9a'); }
     if (kk < tot - 1) text(c, '›', x + cw / 2, yy + q * 0.1, q * 1.2, '#b9a78c');
   });
-  const Y = Y0 + H * 0.835; if (res.win) text(c, res.left < 1 ? 'ぎりぎり 勝てる' : `勝てる。のこり ${man(res.left)}`, X0 + W / 2, Y, px * 1.5, '#d0402c'); else text(c, res.strong ? `席に ${res.over}コブ 長い` : `あと ${man(Math.ceil(res.need))} たりない`, X0 + W / 2, Y, px * 1.5, '#3d6796');
-  if (h > 450) text(c, '右の子を押すと、いどむ子を替えられる', X0 + W / 2, Y + px * 1.75, px * 0.95, '#8a7a66', { w: 400 });
+  const Y = Y0 + H * 0.835; if (res.win) text(c, res.left < 1 ? 'ぎりぎり 勝てる' : `勝てる。のこり ${man(res.left)}`, X0 + W / 2, Y, px * 1.5, '#d0402c'); else text(c, res.strong ? (res.over ? `席に ${res.over}コブ 長い` : `先頭が ${KINDS[M.cushion].name}の子なら 勝てる`) : `あと ${man(Math.ceil(res.need))} たりない`, X0 + W / 2, Y, px * 1.5, '#3d6796');
+  if (h > 450) text(c, M.kid ? `${M.kid}で生むと、この子になる` : '右の子を押すと、いどむ子を替えられる', X0 + W / 2, Y + px * 1.75, px * 0.95, '#8a7a66', { w: 400 });
 }
 
 // ---- くもった窓の題名 ----

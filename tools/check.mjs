@@ -31,11 +31,11 @@ try {
       await q.open('?test'); ok('始めは、くもった窓', (await q.g('G.screen')) === 'title'); await q.at(668, 640); ok('窓を押すと、初めての場所が始まる', await q.wait('window.__game.screen === "play"')); await q.at(668, 640);
       const [a, b] = await q.pair(); await q.tap(a); ok('1つ押すと、頭がわになる', !!(await q.g('G.ui.sel.a')) && !(await q.g('G.ui.sel.b'))); await q.tap(a); ok('同じコブをもう一度押すと、外れる', !(await q.g('G.ui.sel.a')));
       await q.drag(a, b); ok('引っぱっても、2つ選べる', !!(await q.g('G.ui.sel.b'))); const s0 = await q.g('JSON.stringify(G.ui.sel)'); await sleep(80); await q.btn('[data-act=swap]'); const s1 = await q.g('JSON.stringify(G.ui.sel)'); ok('入替で、頭としっぽが逆になる', s0 !== s1); await q.btn('[data-act=swap]'); await sleep(60);
-      await q.tap('盆:maru'); ok('お盆の湯を押すと、生まれて1日たつ', (await q.g('s.day')) === 2 && !!(await q.g('!!G.anim'))); await q.at(700, 300); await q.at(700, 300); ok('動きは、押すと飛ばせる', await q.wait('!window.__game.anim', 900)); const n = await q.g('s.bath.length');
+      await q.tap('盆:maru'); await sleep(300); const T3 = await q.g('G.anim?.t ?? 99'); ok(`生まれる動きは、始めから見える（0.3秒後の時計 ${Number(T3).toFixed(2)}）`, T3 > 0 && T3 < 1); ok('お盆の湯を押すと、生まれて1日たつ', (await q.g('s.day')) === 2 && !!(await q.g('!!G.anim'))); await q.at(700, 300); await q.at(700, 300); ok('動きは、押すと飛ばせる', await q.wait('!window.__game.anim', 900)); const n = await q.g('s.bath.length');
       await q.birth('湯:maru'); ok('左の湯を押しても、生まれる', (await q.g('s.day')) === 3 && (await q.g('s.bath.length')) === n + 1);
       await q.btn('[data-act=undo]'); await q.btn('[data-act=undo]'); ok('もどすで、1日ずつ始めまで戻る', (await q.g('s.day')) === 1); ok('始めまで戻ると、もどすは押せない', await q.ev('document.querySelector("[data-act=undo]").disabled'));
       await q.birth(); await q.open('?test'); await q.at(668, 640); await q.wait('window.__game.screen === "play"'); ok('読み込み直しても、続きから', (await q.g('s.day')) === 2); await q.at(668, 640); await q.btn('[data-act=undo]'); ok('読み込み直した後も、戻せる', (await q.g('s.day')) === 1);
-      await q.birth(); await q.btn('[data-act=map]'); ok('地図へ行ける', (await q.g('G.screen')) === 'map'); await sleep(80); await q.tap('場所:0'); ok('地図から戻ると、続きから', (await q.g('G.screen')) === 'play' && (await q.g('s.day')) === 2); await q.at(668, 640);
+      await q.birth(); await q.btn('[data-act=map]'); ok('地図へ行ける', (await q.g('G.screen')) === 'map'); await sleep(80); await q.tap('場所:0'); await sleep(200); ok('地図から入ると、のれんが出る', !!(await q.ev('document.body.dataset.moving === "1"'))); ok('地図から戻ると、続きから', (await q.g('G.screen')) === 'play' && (await q.g('s.day')) === 2); await q.at(668, 640);
       const runs = await q.ev('JSON.parse(localStorage.getItem("hotspring-hatchery-test-runs") || "[]")'); ok(`遊んだ回を組み立て直せる（${runs.length} 回）`, runs.length > 0 && runs.every((x) => read(x).same));
     }),
     run(async (q) => { // 番人・勝ち・終わり
@@ -58,6 +58,10 @@ try {
       }
       ok(`マウスだけで、ぬしに勝つまで通せる（${n}手・${w}勝・${await q.g('s.day')}日め）`, (await q.g('G.screen')) === 'result' && (await q.g('s.over')) === 'win'); if ((await q.g('s.over')) !== 'win') console.log(last);
       await q.btn('[data-act=next]'); ok('勝つと、つぎの場所へ行ける', await q.wait('window.__game.screen === "play" && window.__game.s.place === 1'));
+    }),
+    run(async (q) => { // 旗の番人を押すと、生まれる子の図。やめると組が残る。そこから生める
+      await q.open('?test=kid'); await q.wait('window.__game.match?.kid'); ok('旗の番人を押すと、生まれる子の図', await q.g('G.match.res.win && !!G.match.kid')); await q.btn('[data-act=cancel]'); ok('やめると、選んだ組が残る', await q.g('!G.match && !!G.ui.sel.a && !!G.ui.sel.b'));
+      const d0 = await q.g('s.day'); await q.open('?test=kid'); await q.wait('window.__game.match?.kid'); await q.btn('[data-act=born]'); ok('その図から、この子を生める', await q.wait(`window.__game.s.day === ${d0 + 1} && !!window.__game.anim`));
     }),
     run(async (q) => { // 窓・キー・コントローラー
       await q.open('?test=map'); await q.btn('[data-act=help]'); await q.btn('[data-gl=niji]'); ok('用語集で選べる', (await q.ev('document.querySelector(".gl h3").textContent')) === 'にじ湯'); await q.at(20, 20); ok('窓の外で閉じる', !(await q.has('.dlg'))); await q.btn('[data-act=book]'); ok('図鑑が開く', await q.has('.zu canvas')); await q.key('Escape'); ok('Esc で閉じる', !(await q.has('.dlg')));

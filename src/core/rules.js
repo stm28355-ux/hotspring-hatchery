@@ -28,13 +28,12 @@ export const POOLS = {
   kagami: { name: 'かがみ湯', cool: 3, tell: '頭としっぽが逆の子も、いっしょに生まれる', tell2: '頭としっぽが逆の子も' },
   atsu: { name: 'あつ湯', cool: 3, tell: '合体したコブが、もう1段あがる', tell2: '合体すると、もう1段' },
   niji: { name: 'にじ湯', cool: 2, tell: '生まれる子のコブが、大きい順にならび、種もチェインの順になる', tell2: 'コブが、大きい順にならぶ' },
-  naga: { name: 'なが湯', cool: 2, tell: '切ったコブも、しっぽにつく。コブは9つまで', tell2: '切ったコブも、しっぽにつく' },
+  toka: { name: 'とかし湯', cool: 3, tell: 'つなぐコブより小さいコブが、とけて消える', tell2: '小さいコブが、とけて消える' },
   fukure: { name: 'ふくれ湯', cool: 5, tell: '生まれる子のコブが、ぜんぶ1段あがる', tell2: 'ぜんぶのコブが1段' },
 };
-export const lenOf = (pool) => (pool === 'naga' ? 9 : MAX_LEN);
 
-// なが湯：切り落とすはずのコブも、しっぽにつく
-const rest = (front, i, back, j, pool) => (pool === 'naga' ? [...front.slice(i + 1), ...back.slice(0, j)] : []);
+// とかし湯：つなぐ2つのコブの小さい方より小さいコブは、先に消える。短くなり、大きいコブどうしがとなりになって、チェインが続きやすい
+const melt = (front, i, back, j, pool) => { const at = Math.min(levelOf(front[i]), levelOf(back[j])), keep = (r) => pool !== 'toka' || levelOf(r) >= at; return [front.slice(0, i).filter(keep), back.slice(j + 1).filter(keep)]; };
 // にじ湯：頭から、数の大きい順にならべ、種も1つずつ戻る並びにする（しっぽで合体してできたコブが、頭がわのとなりと同じになりやすい並び）。めずらしいコブの種はそのまま
 const rainbow = (rs) => { const h = rs.find((r) => kindOf(r) < 3), to = rs.map((r, q) => [r, q]).sort((x, y) => levelOf(y[0]) - levelOf(x[0]) || x[1] - y[1]).map((x) => x[0]); return h === undefined ? to : to.map((r, q) => (kindOf(r) < 3 ? ring((kindOf(h) + 9 - q) % 3, levelOf(r)) : r)); };
 // となりどうしが合体するか。ホシは、数が同じなら何とでも合体する
@@ -47,15 +46,24 @@ export function fits(a, b, pool = 'maru') {
 const mixKind = (a, b) => (kindOf(a) === K.HOSHI ? kindOf(b) : kindOf(a));
 export const fuse = (a, b) => raise(ring(mixKind(a, b), levelOf(a)), 1);
 
+// 階段：となりが「1段ちがいで、次の種」になっている並び。小さい端（tip）に同じコブをつなぐと、n 回続けて合体する。
+// down：しっぽへ小さくなる（頭がわに使う親）。そうでなければ、しっぽへ大きくなる（しっぽがわに使う親）
+export function stairs(rs) {
+  const out = [], step = (lo, hi) => kindOf(lo) < 3 && levelOf(hi) - levelOf(lo) === 1 && KINDS[kindOf(lo)].next === kindOf(hi);
+  for (const down of [true, false]) { let a = 0; for (let i = 1; i <= rs.length; i++) if (i === rs.length || !(down ? step(rs[i], rs[i - 1]) : step(rs[i - 1], rs[i]))) { if (i - 1 > a) out.push({ down, tip: down ? i - 1 : a, top: down ? a : i - 1, n: i - a }); a = i; } }
+  return out;
+}
+
 // チェインのおまけ：2回続くと+1段、4回で+2段、6回で+3段
 export const bonusOf = (chain) => Math.floor(chain / 2);
 
 // つなぐ：前の親の頭〜i番め と、後ろの親の j番め〜しっぽ。つなぎ目から合体が続く。
 // steps は生まれる時の動きに使う：{ at, a, b, to, rings }（at＝合体した場所）、{ up, at, to, rings }（おまけ）
 export function join(front, i, back, j, pool = 'maru') {
-  let rs = [...front.slice(0, i + 1), ...back.slice(j), ...rest(front, i, back, j, pool)];
+  const [L0, R0] = melt(front, i, back, j, pool);
+  let rs = [...L0, front[i], back[j], ...R0];
   const born = [...rs];
-  let p = i, chain = 0;
+  let p = L0.length, chain = 0;
   const steps = [];
   const hit = (x, y) => {
     const to = fuse(rs[x], rs[y]);
@@ -80,9 +88,8 @@ export function join(front, i, back, j, pool = 'maru') {
   }
   if (pool === 'niji') rs = rainbow(rs);
   if (pool === 'fukure') rs = rs.map((r) => raise(r, 1));
-  const max = lenOf(pool);
-  const lost = rs.slice(max);
-  rs = rs.slice(0, max);
+  const lost = rs.slice(MAX_LEN);
+  rs = rs.slice(0, MAX_LEN);
   return { rings: rs, chain, steps, born, lost, at: p };
 }
 // 配合：子の一覧（かがみ湯なら、頭としっぽが逆の子も）
@@ -92,9 +99,9 @@ export function breed(front, i, back, j, pool = 'maru') {
 }
 // join の結果（コブの列とチェインの数）だけを速く出す。ボットと下見用。join と同じになるかはテストが見る
 export function quick(front, i, back, j, pool = 'maru') {
-  const L = front.slice(0, i), R = pool === 'naga' ? [...back.slice(j + 1), ...rest(front, i, back, j, pool)] : back.slice(j + 1);
+  const [L, R] = melt(front, i, back, j, pool);
   let x = front[i], chain = 0;
-  if (!fits(x, back[j], pool)) { L.push(x); x = back[j]; if (pool !== 'niji' && pool !== 'fukure') { const rs = [...L, x, ...R]; const max = lenOf(pool); if (rs.length > max) rs.length = max; return { rings: rs, chain: 0 }; } } else {
+  if (!fits(x, back[j], pool)) { L.push(x); x = back[j]; if (pool !== 'niji' && pool !== 'fukure') { const rs = [...L, x, ...R]; if (rs.length > MAX_LEN) rs.length = MAX_LEN; return { rings: rs, chain: 0 }; } } else {
     x = fuse(x, back[j]); chain = 1;
     let paid = 0, r = 0;
     for (;;) {
@@ -109,8 +116,7 @@ export function quick(front, i, back, j, pool = 'maru') {
   let rs = [...L, x, ...R];
   if (pool === 'niji') rs = rainbow(rs);
   if (pool === 'fukure') rs = rs.map((q) => raise(q, 1));
-  const max = lenOf(pool);
-  if (rs.length > max) rs.length = max;
+  if (rs.length > MAX_LEN) rs.length = MAX_LEN;
   return { rings: rs, chain };
 }
 

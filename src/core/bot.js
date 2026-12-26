@@ -13,7 +13,6 @@ export function* moves(s, { pools = poolsOpen(s), only = null, ps = parents(s) }
       for (const pool of pools) { // 湯の力が効かない組は、まる湯だけを見る
         if (pool === 'atsu' && !fits(A[i], B[j])) continue;
         if (pool === 'soroi' && (levelOf(A[i]) !== levelOf(B[j]))) continue;
-        if (pool === 'naga' && i === A.length - 1 && j === 0 && A.length + B.length <= 7) continue;
         yield { t: 'breed', a, i, b, j, pool, kids: [quick(A, i, B, j, pool)] };
       }
     }
