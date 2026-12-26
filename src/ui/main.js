@@ -91,7 +91,7 @@ function fight() {
 function endAnim() {
   const A = anim; if (!A) return; anim = null; ui.anim = null; ui.hide = new Set();
   if (A.kind === 'birth') { play('splash'); for (const id of A.ids) ui.hop.set(id, 1.6); ui.leaving = A.gone[0] ?? null; if (A.flowers) news = { t: 0, flower: A.flowers, why: '新しい種類が3つ' }; if (s.late) { play('lose'); } }
-  if (A.kind === 'fight') { if (A.boss) { finish(); return; } play('splash'); ui.leaving = A.gone[0] ?? null; news = A.pool ? { t: 0, pool: A.pool, at: A.at } : { t: 0, flower: 1 }; ui.hop.set(A.id, 1.6); }
+  if (A.kind === 'fight') { if (A.boss) { finish(); return; } play('splash'); ui.leaving = A.gone?.[0] ?? null; news = A.pool ? { t: 0, pool: A.pool, at: A.at } : { t: 0, flower: 1 }; ui.hop.set(A.id, 1.6); }
   refresh();
 }
 function undo() { if (anim) return; if (match) { match = null; dress(); return; } if (ui.sel.a) { clear(); return; } if (!hist.length) return; if (act({ t: 'undo' })) { play('undo'); addCount(rec, 'undo'); news = null; } }
@@ -250,6 +250,7 @@ function frame(ms) {
     if (ui.leaving && !anim) { ui.leaving.t += dt; if (ui.leaving.t > 1.5) ui.leaving = null; } placeMons(dt); const quiet = anim || match || intro; V.play(c, w, h, s, { ...ui, hop: hopNow, hover: quiet ? null : ui.hover }, T); hits = V.hits;
     if (match) { drawMatch(c, w, h, { mine: match.mine, foe: match.foeRings, lm: match.lm, lf: match.lf, res: match.res, boss: match.boss, seat: match.seat }, T); hits = hits.filter((q) => (q.act === 'ring' || q.act === 'head') && s.bath.includes(q.id)); }
     drawHand(c, h); drawNews(c, w, h, dt);
+    if (document.body.dataset.moving !== (anim ? '1' : '')) dress(); // 動きの始めと終わりに、文と帯を合わせる
     if (anim) { const A = anim, sp = settings.fast ? 1.7 : 1, from = A.t; A.t += dt * sp; for (const [q, name, n] of cues(A)) if (q >= Math.max(from, A.done) && q < A.t) play(name, n); if (A.kind === 'birth') { const i = s.bath.indexOf(A.ids[0]), o = V.L.own[Math.max(0, i)]; A.to = { x: o.x, y: o.y, r: V.L.rOf(A.kid.rings.length) }; drawBirth(c, w, h, A, T, V.pal); } else drawFight(c, w, h, A, T, V.pal); if (A.t >= A.T.end) endAnim(); }
     if (intro) drawIntro(c, w, h, dt);
   }
