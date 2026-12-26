@@ -118,6 +118,7 @@ function dress() { // 文とボタンを、今の形に合わせる
   if (play1 && match) { kind = 'match'; list = [['cancel', 'やめる'], ['fight', 'いどむ', match.res.win, true]]; } else if (play1 && s.late && !anim) { kind = 'late'; list = [['undo', '1日もどす'], ['giveup', 'おわる']]; }
   if (screen === 'result') { const win = s.over === 'win'; kind = 'result'; const n = s.place + 1; list = win ? [['again', '同じ湯をもう一度'], ['map', '地図へ'], n < 6 ? ['next', `${PLACES[n].name}へ`, true, true] : ['other', 'ちがう番人で遊ぶ', true, true]] : [['back', '1日もどす'], ['map', '地図へ'], ['again', '同じ湯をもう一度', true, true]]; }
   if (D.act !== kind) D.act = kind;
+  { const z = anim ? '1' : ''; if (D.moving !== z) D.moving = z; }
   { const e = $('#say i'), left = s ? s.days - s.day + 1 : 0, z = play1 && !s.late ? `あと${left}日` : ''; if (e.textContent !== z) { e.textContent = z; e.className = left <= 3 ? 'few' : ''; } }
   const two = play1 && a && b && !match && !anim; if (D.two !== (two ? '1' : '')) D.two = two ? '1' : ''; { const r = $('#say').getBoundingClientRect(); ui.tray = r.width ? { x: r.left, y: r.top, w: r.width - 6, h: r.height } : null; }
   const html = list.map(([id, n, ok = true, main]) => `<button data-act="${id}" ${main ? 'data-main' : ''} ${ok ? '' : 'disabled'}>${n}</button>`).join(''); if (acts.dataset.html !== html) { acts.dataset.html = html; acts.innerHTML = html; }

@@ -18,12 +18,15 @@ button { font: 700 var(--u)/1.1 var(--f); color: inherit; cursor: pointer; }
 #say { flex: 1; margin: 0; min-width: 0; padding: 0 0.9vw; display: flex; flex-direction: column; justify-content: center; color: var(--ink); background: linear-gradient(#5fc3dd 0 0) 0 0/100% 4px no-repeat, linear-gradient(#5fc3dd 0 0) 0 100%/100% 4px no-repeat, #fffef8; box-shadow: 0 2px 0 #00000030; clip-path: polygon(0 0, 100% 0, 99% 25%, 100% 50%, 99% 75%, 100% 100%, 0 100%, 1% 75%, 0 50%, 1% 25%); line-height: 1.25; }
 #say { position: relative; padding-right: 5em; } #say b, #say span { white-space: nowrap; } #say b { font-size: 1.02em; } #say span { font-size: 0.92em; color: #7a6a58; } #say i { position: absolute; right: 1.1em; top: 50%; translate: 0 -50%; font: 700 1.05em/1.1 Bahnschrift, Meiryo, sans-serif; color: #2b6f8a; text-align: center; } #say i.few { color: #d0402c; }
 #tools { display: flex; gap: 0.35vw; }
-#tools button { width: 4.1vw; min-width: 34px; padding: 0; display: grid; place-items: center; align-content: center; gap: 1px; font-size: max(11px, 0.76em); color: #4a2c14; border: 2px solid #6a3b16; border-radius: 5px 5px 12px 12px / 5px 5px 16px 16px; background: linear-gradient(#0000 26%, #a8693a 26% 32%, #0000 32% 72%, #a8693a 72% 78%, #0000 78%), repeating-linear-gradient(90deg, #f0c48a 0 11px, #e2b074 11px 13px); }
+#tools button { width: 4.1vw; min-width: 45px; padding: 0; display: grid; place-items: center; align-content: center; gap: 1px; font-size: max(11px, 0.76em); color: #4a2c14; border: 2px solid #6a3b16; border-radius: 5px 5px 12px 12px / 5px 5px 16px 16px; background: linear-gradient(#0000 26%, #a8693a 26% 32%, #0000 32% 72%, #a8693a 72% 78%, #0000 78%), repeating-linear-gradient(90deg, #f0c48a 0 11px, #e2b074 11px 13px); }
 #tools svg { width: 2.4em; height: 2em; display: block; stroke: #4a2c14; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 #tools button b { background: #ffe9c6; padding: 0 0.2em; border-radius: 3px; white-space: nowrap; }
 #tools button:hover:not(:disabled) { filter: brightness(1.08); } #tools button:disabled { filter: grayscale(0.7) opacity(0.6); cursor: default; }
 
 body[data-two="1"] #say { visibility: hidden; } /* お盆（canvas）がこの場所に出る */
+body[data-moving="1"] #bar, body[data-moving="1"] #goal { visibility: hidden; } /* 生まれる所・力くらべの間は、絵だけにする */
+#turn { display: none; }
+@media (max-aspect-ratio: 1/1) { #turn { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 1em; background: #eaf5f8; color: #2b6f8a; font-size: 18px; } #bar, #acts, #goal, #dialog-root { display: none !important; } }
 
 /* 木の札（その場で決めるボタン） */
 #acts { position: fixed; display: flex; gap: 1vw; justify-content: center; }
@@ -56,4 +59,4 @@ body[data-screen="title"] #bar, body[data-screen="result"] #bar { display: none;
 .gl canvas { display: block; width: 100%; height: min(36vh, 270px); border-radius: 8px; background: #bfeaf0; } .gl h3 { margin: 0.6em 0 0.2em; font-size: 1.25em; } .gl p { margin: 0.2em 0; font-size: 1.04em; }
 .zu canvas { display: block; width: min(100%, calc((94vh - 9em) / 0.56)); margin: 0 auto; } .zu p { margin: 0.2em 0 0.4em; }
 [data-pick] { outline: 4px solid #ff5640; outline-offset: 2px; border-radius: 6px; }
-@media (max-height: 450px) { :root { --u: 11.5px; } #tools button { min-width: 32px; font-size: 10px; } #say { padding-right: 0.6em; } #say i { display: none; } #tools svg { width: 18px; height: 13px; stroke-width: 3; } .gl { grid-template-columns: 17em 1fr; gap: 1em; } .gl nav button { padding: 0.38em 0.4em; } .gl canvas { height: 40vh; } .dlg header { height: 2.9em; } #say span { display: none; } #acts button { min-height: 2.2em; } }
+@media (max-height: 450px) { :root { --u: 11.5px; } #tools button { min-width: 38px; font-size: 10px; } #tools { gap: 2px; } #dialog-root small { font-size: 10.5px; } #say { padding-right: 0.6em; } #say i { display: none; } #tools svg { width: 18px; height: 13px; stroke-width: 3; } .gl { grid-template-columns: 17em 1fr; gap: 1em; } .gl nav button { padding: 0.38em 0.4em; } .gl canvas { height: 40vh; } .dlg header { height: 2.9em; } #say span { display: none; } #acts button { min-height: 2.2em; } }

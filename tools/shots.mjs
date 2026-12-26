@@ -25,7 +25,7 @@ const CHECK = `(() => {
   const H = innerHeight;
   for (const el of document.querySelectorAll('body *')) {
     const cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    if (cs.display === 'none' || cs.visibility === 'hidden' || el.classList.contains('sr')) continue; // sr＝読み上げだけの字
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     const cls = typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/).join('.') : '';
