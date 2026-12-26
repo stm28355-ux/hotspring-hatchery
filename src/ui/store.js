@@ -10,9 +10,11 @@ const RECORDS = TEST ? `${ID}-test-records` : `${ID}-records`;
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
+// 形のこわれた回（種や手の一覧がない物）は、読まずに捨てる。題名から進めなくなるのを防ぐ
+export function tidy(o) { const runs = {}; for (const [k, r] of Object.entries(o.runs ?? {})) if (Number(k) >= 0 && Number(k) < 6 && r && Number.isFinite(r.seed) && Number.isFinite(r.par) && Array.isArray(r.acts) && r.acts.every((a) => a && typeof a.t === 'string')) runs[k] = r; return { ...o, runs, at: runs[o.at] ? o.at : null }; }
 export function load() {
   const o = read(KEY, null);
-  return o && o.v === SAVE_VERSION ? o : null;
+  return o && o.v === SAVE_VERSION ? tidy(o) : null;
 }
 export const save = (s) => write(KEY, s);
 export const wipe = () => localStorage.removeItem(KEY);
@@ -32,7 +34,7 @@ export const setMax = (r, k, v) => { r.max[k] = Math.max(r.max[k] ?? 0, v); };
 export const exportText = (s) => JSON.stringify({ game: ID, ...s });
 export function importText(text) {
   const o = JSON.parse(text);
-  if (o.game !== ID || o.v !== SAVE_VERSION) throw new Error('このゲームの書き出しではありません');
-  delete o.game;
-  return o;
+  if (o.game !== ID || o.v !== SAVE_VERSION || typeof o.runs !== 'object') throw new Error('このゲームの書き出しではありません');
+  delete o.game; if (o.rec && typeof o.rec !== 'object') delete o.rec;
+  return tidy(o);
 }

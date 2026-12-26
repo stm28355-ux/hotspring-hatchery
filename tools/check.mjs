@@ -50,14 +50,15 @@ try {
       const l0 = await q.g('G.ui.leaver'), o = await q.g('s.bath.find((x) => x !== G.ui.leaver)'); await q.tap(`コブ:${o}/0`, { right: true }); ok('右クリックで、旅に出る子を替えられる', (await q.g('G.ui.leaver')) === o && l0 !== o); await q.tap(`コブ:${l0}/0`, { hold: 750 }); ok('長く押しても、替えられる', (await q.g('G.ui.leaver')) === l0 && !(await q.g('G.ui.sel.a')));
     }),
     run(async (q) => { // 上手な人のまねが選ぶ手を、マウスで押して、ぬしに勝つまで
-      await q.open('?test'); await q.at(668, 640); await q.wait('window.__game.screen === "play"'); await q.at(668, 640); let n = 0, w = 0, last = '';
+      await q.open('?test'); await q.at(668, 640); await q.wait('window.__game.screen === "play"'); await q.at(668, 640);
+      for (const P of [0, 1]) { let n = 0, w = 0, last = '';
       for (; n < 60 && (await q.g('G.screen')) === 'play'; n++) {
         const m = await q.ev(`(async () => { const B = await import('/src/core/bot.js'), G = window.__game; const f = G.ui.can.findIndex((x) => x?.r.win); if (f >= 0) return { foe: f, m: G.ui.can[f].m ?? G.ui.can[f].id }; const m = B.PLAYERS ? (B.PLAYERS['相手を見る人'] ?? B.PLAYERS.find((p) => p.name === '相手を見る人')).pick(G.s) : null; return { a: m.a, i: m.i, b: m.b, j: m.j, pool: m.pool }; })()`); last = JSON.stringify(m);
         if (m.foe !== undefined) { const N = await q.g('s.foes.length'); await q.tap(m.foe === N - 1 ? 'ぬし' : `番人${m.foe + 1}`); await q.wait('window.__game.match'); await q.btn('[data-act=fight]'); w++; } else { await q.tap(`コブ:${m.a}/${m.i}`); await q.tap(`コブ:${m.b}/${m.j}`); await sleep(40); await q.tap(`盆:${m.pool}`); }
         for (let k = 0; k < 6 && (await q.g('!!G.anim')); k++) await q.at(700, 300); await q.calm();
       }
-      ok(`マウスだけで、ぬしに勝つまで通せる（${n}手・${w}勝・${await q.g('s.day')}日め）`, (await q.g('G.screen')) === 'result' && (await q.g('s.over')) === 'win'); if ((await q.g('s.over')) !== 'win') console.log(last);
-      await q.btn('[data-act=next]'); ok('勝つと、つぎの場所へ行ける', await q.wait('window.__game.screen === "play" && window.__game.s.place === 1'));
+      ok(`マウスだけで、${P + 1}つめのぬしに勝つまで通せる（${n}手・${w}勝・${await q.g('s.day')}日め）`, (await q.g('G.screen')) === 'result' && (await q.g('s.over')) === 'win'); if ((await q.g('s.over')) !== 'win') console.log(last);
+      await q.btn('[data-act=next]'); ok('勝つと、つぎの場所へ行ける', await q.wait('window.__game.screen === "play" && window.__game.s.place === ' + (P + 1))); await q.at(668, 640); }
     }),
     run(async (q) => { // 旗の番人を押すと、生まれる子の図。やめると組が残る。そこから生める
       await q.open('?test=kid'); await q.wait('window.__game.match?.kid'); ok('旗の番人を押すと、生まれる子の図', await q.g('G.match.res.win && !!G.match.kid')); await q.btn('[data-act=cancel]'); ok('やめると、選んだ組が残る', await q.g('!G.match && !!G.ui.sel.a && !!G.ui.sel.b'));
