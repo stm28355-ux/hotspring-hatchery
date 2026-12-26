@@ -23,7 +23,8 @@ export const DRAG = [{ name: 'コブを引っぱる', scene: 'play', skip: '絵�
 // canvas の中の物の場所（画面の px、x・y は真ん中）。ページの中で走る
 export const spots = () => {
   const G = window.__game, s = G.s, by = (f) => { const h = G.hits.find(f); return h && { x: h.x + h.w / 2, y: h.y + h.h / 2, w: h.w, h: h.h }; }, key = `${s.seed}/${s.day}/${s.place}`;
-  if (window.__pairKey !== key) { let best = null; for (const a of s.bath) for (const b of s.bath) if (a !== b) s.all[a].r.forEach((x, i) => s.all[b].r.forEach((y, j) => { if (x === y && (!best || x > best[4])) best = [a, i, b, j, x]; })); window.__pairKey = key; window.__pair = best; }
+  // つなぐ組は、画面にある合体できる組のうち、手の道のり（コブ → コブ → お盆）が真ん中の組（一番近い組や一番遠い組だけを測らない）
+  if (window.__pairKey !== key) { const l = [], tr = { x: innerWidth * 0.64, y: innerHeight * 0.325 }, ps = [...s.bath, ...s.guests]; for (const a of ps) for (const b of ps) if (a !== b) s.all[a].r.forEach((x, i) => s.all[b].r.forEach((y, j) => { if (x !== y) return; const p = by((h) => h.name === `コブ:${a}/${i}`), q = by((h) => h.name === `コブ:${b}/${j}`); if (p && q) l.push([a, i, b, j, Math.hypot(p.x - q.x, p.y - q.y) + Math.hypot(q.x - tr.x, q.y - tr.y)]); })); l.sort((x, y) => x[4] - y[4]); window.__pairKey = key; window.__pair = l[l.length >> 1]; }
   const [a, i, b, j] = window.__pair ?? [], W = innerWidth, H = innerHeight, win = G.ui.can?.findIndex((c, k) => c?.r.win && k < s.foes.length - 1) ?? -1, cold = Object.keys(s.cool).find((k) => s.cool[k] > 0), foe = by((h) => h.name === `番人${win + 1}`);
   const out = { 頭がわ: by((h) => h.name === `コブ:${a}/${i}`), 尾がわ: by((h) => h.name === `コブ:${b}/${j}`), 盆: by((h) => h.name === '盆:maru'), 番人: foe, 力くらべの図: { x: W * 0.25, y: H * 0.84, w: W * 0.2, h: 40 }, さめた湯: by((h) => h.name === `湯:${cold}`), 日数: { x: W * 0.955, y: H * 0.118, w: W * 0.05, h: 24 }, 湯の花: { x: W * 0.54, y: H * 0.118, w: W * 0.06, h: 24 }, ぬしの力: by((h) => h.name === 'ぬし') };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v));

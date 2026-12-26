@@ -16,11 +16,11 @@ export function layout(w, h, foes) {
   L.boss = { x: w * 0.235, y: h * 0.215, rx: w * 0.195, ry: h * 0.058, drop: h * 0.045 };
   for (let i = 0; i < foes; i++) { const q = i % 2, z = Math.floor(i / 2); L.foes.push({ x: w * (q ? 0.357 : 0.122), y: h * (y0 + dy * (rows - 1 - z) + (q ? 0 : 0.028)), rx: w * 0.108, ry: h * 0.046, drop: h * 0.032 }); }
   L.maru = { x: w * 0.25, y: h * 0.905, rx: w * 0.2, ry: h * 0.052, drop: h * 0.03 };
-  L.deck = { x: w * 0.5, y: h * 0.262, w: w * 0.485, h: h * 0.034 };
-  L.bath = { x: w * 0.745, y: h * 0.62, rx: w * 0.245, ry: h * 0.285, drop: h * 0.04 };
-  L.own = []; for (let i = 0; i < 8; i++) L.own.push({ x: w * (i % 2 ? 0.755 : 0.518) + r * 1.5, y: h * (0.405 + Math.floor(i / 2) * 0.143) });
-  L.guests = []; for (let i = 0; i < GUESTS; i++) L.guests.push({ x: w * (0.512 + i * 0.145) + r * 1.5, y: h * 0.262 - r * 0.85 });
-  L.next = { x: w * 0.962, y: h * 0.262 - r * 0.6 };
+  L.deck = { x: w * 0.5, y: h * 0.24, w: w * 0.485, h: h * 0.034 };
+  L.bath = { x: w * 0.745, y: h * 0.65, rx: w * 0.245, ry: h * 0.27, drop: h * 0.04 }; // 台と湯の間（0.283〜0.366）は、手ぬぐいとお盆の帯。選んだコブのすぐ近くで生めるように
+  L.own = []; for (let i = 0; i < 8; i++) L.own.push({ x: w * (i % 2 ? 0.755 : 0.518) + r * 1.5, y: h * (0.447 + Math.floor(i / 2) * 0.131) });
+  L.guests = []; for (let i = 0; i < GUESTS; i++) L.guests.push({ x: w * (0.512 + i * 0.145) + r * 1.5, y: h * 0.24 - r * 0.85 });
+  L.next = { x: w * 0.962, y: h * 0.24 - r * 0.6 };
   L.rOf = (n) => Math.min(r, (w * 0.236) / lengthOf(n)); // 長い子は小さく描いて、となりの列にかからないようにする
   return L;
 }
@@ -60,7 +60,7 @@ export function makeView(cv) {
   V.force = force;
 
   V.play = (c, w, h, s, ui, t) => {
-    const n = s.foes.length - 1; V.ground(c, w, h, s.place, n); const L = V.L, p = V.pal; V.hits = []; const hit = (o) => V.hits.push(o);
+    const n = s.foes.length - 1; V.ground(c, w, h, s.place, n); const L = V.L, p = V.pal; V.hits = []; const hit = (o) => V.hits.push(o), tops = [], flush = () => tops.splice(0).forEach((f) => f()); // 数と名札は、となりの子の耳に隠れないよう、後からまとめて描く
     const px = Math.max(11, h * 0.021), sel = ui.sel, busy = !!ui.anim, two = sel.a && sel.b;
     for (const b of [L.boss, ...L.foes, L.maru, L.bath]) shimmer(c, b, t, p);
     const A = sel.a && s.all[sel.a.id].r, B = sel.b && s.all[sel.b.id].r;
@@ -75,10 +75,10 @@ export function makeView(cv) {
         c.save(); c.shadowColor = '#ffffff'; c.shadowBlur = hot ? 26 : 14; monster(c, k.rings, g, x0, b.y - kr * 0.55, kr, { t, bob: hot ? 1.6 : 0.6 }); c.restore();
         if (kids.length > 1) monster(c, kids[1].rings, g, x0 + b.rx * 0.12, b.y - kr * 1.9, kr * 0.62, { t: t + 1, nums: false });
         soak(c, x0 - kr * 1.1, x0 + kr * (lengthOf(k.rings.length) - 1.6), b.y + kr * 0.12, kr, p, t);
-        const y = b.y + b.ry + px * 0.35, wins = winsOf(s, kids, V.cache), better = sumOf(k.rings) > Math.max(sumOf(A), sumOf(B)); let x = b.x - b.rx * 0.5;
+        tops.push(() => { const y = b.y + b.ry + px * 0.35, wins = winsOf(s, kids, V.cache), better = sumOf(k.rings) > Math.max(sumOf(A), sumOf(B)); let x = b.x - b.rx * 0.5;
         x += force(c, x, y, px * 1.05, sumOf(k.rings), { bd: hot ? '#e2503c' : undefined }).w / 2 + px * 0.6; if (better) { rise(c, x + px * 0.15, y, px * 0.62); x += px * 1.15; }
         if (k.chain) { const z = `${k.chain}チェイン${k.chain > 1 ? ` +${bonusOf(k.chain)}段` : ''}`; c.font = `700 ${px}px ${NUM},${FONT}`; const W = c.measureText(z).width + px * 1.1; plate(c, x + W / 2, y, z, px, { bg: k.chain > 1 ? '#ffd0e6' : '#ffe07a', bd: k.chain > 1 ? '#c2307a' : '#b97a1c' }); x += W + px * 0.5; }
-        if (wins.length) plate(c, x + px * 2.3, y, '勝てる', px, { bg: '#e2503c', ink: '#fff', bd: '#8a2418', icon: (X, Y) => flag(c, X, Y, px * 0.5) }); else if (wins.long) plate(c, x + px * 3, y, `${wins.long.over}コブ長い`, px, { bg: '#fff', ink: '#a02c1c', bd: '#a02c1c', icon: (X, Y) => stool(c, X, Y, px * 0.6, { bad: true }) });
+        if (wins.length) plate(c, x + px * 2.3, y, '勝てる', px, { bg: '#e2503c', ink: '#fff', bd: '#8a2418', icon: (X, Y) => flag(c, X, Y, px * 0.5) }); else if (wins.long) plate(c, x + px * 3, y, `${wins.long.over}コブ長い`, px, { bg: '#fff', ink: '#a02c1c', bd: '#a02c1c', icon: (X, Y) => stool(c, X, Y, px * 0.6, { bad: true }) }); });
       } else {
         const q = L.low ? 0.8 : 1; poolIcon(c, id, b.x - b.rx * 0.62, b.y - b.ry * 0.05, b.ry * 0.62, t);
         text(c, POOLS[id].name, b.x - b.rx * 0.34, b.y - b.ry * (L.low && on ? 0 : 0.3), px * (L.low ? 1.05 : 1.25), '#fff', { a: 'left', line: '#1f5d74' });
@@ -96,10 +96,10 @@ export function makeView(cv) {
       const Y = b.y + b.ry + px * 0.35, q = f.boss ? 1.25 : 1; force(c, b.x + b.rx * (f.boss ? 0.36 : 0.42), Y, px * 1.05 * q, sumOf(f.rings));
       if (f.boss) { text(c, `ぬし`, b.x + b.rx * 0.08, Y, px * 1.35, '#fff', { line: p.ink, a: 'right' }); if (!can) for (let k = 0; k < 3; k++) { const u = (t * 0.35 + k / 3) % 1; c.globalAlpha = Math.sin(u * Math.PI); text(c, 'Z', x0 + r * (1.5 + u * 1.6), y - r * (1.4 + u * 1.6), r * (0.5 + u * 0.5), '#fff', { line: p.ink }); c.globalAlpha = 1; } } else if (f.pool) { const X = b.x - b.rx * 0.52; plate(c, X, Y, POOLS[f.pool].name, px * 0.95, { bg: '#e2fbfa', bd: '#3a9fae', ink: '#1d5f70' }); } else { const X = b.x - b.rx * 0.5; plate(c, X, Y, '湯の花', px * 0.95, { bg: '#fff0f6', bd: '#d88aa8', ink: '#8a3a5c' }); }
       if (f.seat) { const R = r * (f.boss ? 0.4 : 0.42), tooLong = !can && !open.includes(i) && long.find((q) => q.i === i); for (let k = 0; k < f.seat; k++) stool(c, b.x + (k - (f.seat - 1) / 2) * R * 2.1, b.y + b.ry * 0.62, R, { bad: !!tooLong }); if (tooLong) text(c, `あと${tooLong.over}コブ 短ければ勝てる`, b.x, b.y - b.ry * (f.boss ? 1.55 : 2.2), px * 1.05, '#fff', { line: '#a02c1c' }); }
-      if (can || open.includes(i)) { const X = b.x + b.rx * 0.9, y2 = y - r * 1.3 - Math.abs(Math.sin(t * 3.2)) * r * 0.35; flag(c, X, y2, r * 0.75); text(c, can ? '勝てる' : 'この子なら', X - r * 0.2, y2 + r * 1.35, px, '#fff', { line: '#a02c1c', a: 'right' }); }
+      if (can || open.includes(i)) { const X = b.x + b.rx * 0.9, y2 = y - r * 1.3 - Math.abs(Math.sin(t * 3.2)) * r * 0.35; flag(c, X, y2, r * 0.75); tops.push(() => text(c, can ? '勝てる' : 'この子なら', Math.min(X, w * 0.462), y2 - r * 1.3, px * 1.05, '#fff', { line: '#a02c1c' })); }
     };
     [n, ...L.foes.map((_, i) => i)].forEach((i) => { const b = i === n ? L.boss : L.foes[i], f = s.foes[i]; if (!f.out) guard(i, b, i === n ? L.br : L.fr); else if (f.pool) pool(f.pool, b); else if (i !== n) { steam(c, b, t, 0.25, 2); for (let k = 0; k < 3; k++) flower(c, b.x + (k - 1) * b.rx * 0.4, b.y + Math.sin(t + k * 2) * 3, L.fr * 0.45); } });
-    pool('maru', L.maru);
+    pool('maru', L.maru); flush();
     // ---- 入口の客と、手持ち ----
     const offs = leaving(s, two && ui.hover?.act === 'pool' && ui.hover.id === 'kagami' ? 2 : 1); // 旅に出る子（かがみ湯は2匹生まれるので、2匹）
     const lost = two ? Math.min(B.length - 1 - sel.b.j, breed(A, sel.a.i, B, sel.b.j, ui.hover?.act === 'pool' ? ui.hover.id : 'maru')[0].lost.length) : 0; // 7つをこえて、こぼれるコブ
@@ -117,14 +117,14 @@ export function makeView(cv) {
         hit({ act: 'ring', id, i, x: X - r * 0.8, y: y - r * 1.5, w: r * 1.6, h: r * 2.6, name: `コブ:${id}/${i}` });
       });
       hit({ act: 'head', id, x: x - r * 1.3, y: y - r * 1.4, w: r * 2.3, h: r * 2.4, name: `頭:${id}` });
-      if (where === 'own') force(c, x + r * 0.1, y + r * 1.62, px, sumOf(m.r));
+      if (where === 'own') tops.push(() => force(c, x + r * 0.1, y + r * 1.62, px, sumOf(m.r)));
       if (isA || isB) { const z = isA ? 'あたまがわ' : 'しっぽがわ', X = isA ? x + r * (0.85 + sel.a.i * 0.8) : x + r * (1.72 + ((sel.b.j + m.r.length - 1) / 2) * 1.6); text(c, z, X, y - r * 2.15, px * 1.05, '#fff', { line: isA ? '#c23a28' : '#2b6fb3' }); }
       if (where === 'own' && offs.includes(id)) { const X = x + r * (len - 1.35), Y = y - r * 0.6; c.save(); c.translate(X, Y); c.rotate(Math.sin(t * 2) * 0.08); c.beginPath(); c.roundRect(-r * 0.62, -r * 0.5, r * 1.24, r * 1.15, r * 0.25); c.fillStyle = '#d98b45'; c.fill(); c.strokeStyle = '#6a3b16'; c.lineWidth = 2; c.stroke(); c.beginPath(); c.arc(0, -r * 0.5, r * 0.3, Math.PI, 0); c.stroke(); c.fillStyle = '#ffe2b0'; c.fillRect(-r * 0.35, r * 0.05, r * 0.7, r * 0.3); c.restore(); text(c, '旅じたく', X - r * 0.2, Y + r * 1.2, px * 0.95, '#fff', { line: '#6a3b16' }); hit({ act: 'pack', id, x: X - r * 0.8, y: Y - r, w: r * 1.6, h: r * 2.4, name: '旅じたく' }); }
     };
     s.guests.forEach((id, i) => pick(id, L.guests[i].x, L.guests[i].y, L.r, 'guest'));
     if (!s.late) { const m = s.all[s.next], q = L.r * 0.62, cx = L.next.x; c.save(); c.globalAlpha = 0.85; c.beginPath(); c.rect(0, 0, w * 0.985, h); c.clip(); monster(c, m.r, { ...look(s, s.next), acc: 'none' }, cx - q * 0.6, L.next.y, q, { t }); c.restore(); text(c, 'つぎの客', w * 0.957, L.deck.y + L.deck.h * 0.55, px * 0.95, '#fff', { line: p.ink }); }
     text(c, '入口の客', L.deck.x + px * 0.8, L.deck.y + L.deck.h * 0.55, px * 0.95, '#fff', { a: 'left', line: p.ink });
-    s.bath.forEach((id, i) => { const o = ui.spots?.get(id) ?? L.own[i]; if (o) pick(id, o.x, o.y, L.r, 'own'); });
+    s.bath.forEach((id, i) => { const o = ui.spots?.get(id) ?? L.own[i]; if (o) pick(id, o.x, o.y, L.r, 'own'); }); flush();
     // ---- つないだ線 ----
     const at = (q, k) => { const g = s.guests.indexOf(q.id), o = g >= 0 ? L.guests[g] : L.own[s.bath.indexOf(q.id)]; return o && { x: spot(q[k], o.x, g >= 0 ? L.r : L.rOf(s.all[q.id].r.length), false), y: o.y }; };
     const rope = (a, b) => { const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - 26 - Math.abs(a.x - b.x) * 0.08; for (const [lw, col] of [[7, '#fff'], [3.5, '#e2503c']]) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.setLineDash(col === '#fff' ? [] : [9, 7]); c.lineDashOffset = -t * 26; c.beginPath(); c.moveTo(a.x, a.y - L.r * 1.05); c.quadraticCurveTo(mx, my, b.x, b.y - L.r * 1.05); c.stroke(); } c.setLineDash([]); };
@@ -138,9 +138,10 @@ export function makeView(cv) {
     // 新しい種類が3つたまると、湯の花が1つふえる
     c.font = `700 ${px * 1.05}px ${FONT}`; const fw = c.measureText(`湯の花 ${s.flowers}`).width; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(fx + px * 1.75 + fw + i * px * 0.85, fy, px * 0.3, 0, TAU); c.fillStyle = i < s.seen.length % 3 ? '#ff7fb0' : '#ffffff66'; c.fill(); c.strokeStyle = p.ink; c.lineWidth = 1.3; c.stroke(); }
   };
-  // お盆：コブを2つ選ぶと、手ぬぐいの所に、あいている湯ごとの子が並ぶ（左の湯まで手を動かさなくてよい）
+  // お盆：コブを2つ選ぶと、手ぬぐいの所（台と湯の間）に、あいている湯ごとの子が並ぶ（左の湯まで手を動かさなくてよい）
   const tray = (c, s, ui, A, B, t, hit) => {
-    const { x, y, w: W, h: H } = ui.tray, ids = poolsOpen(s), n = ids.length, cw = W / Math.max(n, 3), par = Math.max(sumOf(A), sumOf(B)); c.save(); c.shadowColor = '#0005'; c.shadowBlur = 8; c.shadowOffsetY = 3; c.beginPath(); c.roundRect(x, y, W, H, H * 0.3); c.fillStyle = '#8a4b2a'; c.fill(); c.restore(); c.beginPath(); c.roundRect(x + 3, y + 3, W - 6, H - 6, H * 0.26); c.fillStyle = '#b9693c'; c.fill();
+    const { y, h: H } = ui.tray, ids = poolsOpen(s), n = ids.length, cw = Math.min(ui.tray.w / n, ui.tray.w * 0.225), W = cw * n + 8, x = ui.tray.x + (ui.tray.w - W) / 2, // 湯が少ない間は、真ん中へまとめる（手を動かす長さが短い）
+      par = Math.max(sumOf(A), sumOf(B)); c.save(); c.shadowColor = '#0005'; c.shadowBlur = 8; c.shadowOffsetY = 3; c.beginPath(); c.roundRect(x, y, W, H, H * 0.3); c.fillStyle = '#8a4b2a'; c.fill(); c.restore(); c.beginPath(); c.roundRect(x + 3, y + 3, W - 6, H - 6, H * 0.26); c.fillStyle = '#b9693c'; c.fill();
     const x0 = x + (W - cw * n) / 2; ids.forEach((id, i) => {
       const k = breed(A, ui.sel.a.i, B, ui.sel.b.j, id)[0], v = sumOf(k.rings), X = x0 + cw * (i + 0.5), hot = ui.hover?.act === 'pool' && ui.hover.id === id, q = Math.min(cw * 0.2, H * 0.21), wide = cw > H * 1.7; c.beginPath(); c.roundRect(X - cw * 0.47, y + H * 0.09, cw * 0.94, H * 0.82, H * 0.2); c.fillStyle = hot ? '#fff3b0' : '#e9fbfa'; c.fill(); c.strokeStyle = hot ? '#e2503c' : '#5a2c1c'; c.lineWidth = hot ? 3 : 1.6; c.stroke();
       c.beginPath(); c.ellipse(X - (wide ? cw * 0.28 : 0), y + H * 0.36, wide ? q * 1.75 : q * 1.5, q * 1.15, 0, 0, TAU); c.fillStyle = '#2fb0c4'; c.fill(); poolIcon(c, id, X - (wide ? cw * 0.28 : 0), y + H * 0.36, q * 0.95, t);

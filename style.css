@@ -12,11 +12,11 @@ button { font: 700 var(--u)/1.1 var(--f); color: inherit; cursor: pointer; }
 /* 目当て：上の左。いつも同じ所 */
 #goal { position: fixed; left: 1vw; top: 1vh; margin: 0; max-width: 47vw; font-weight: 700; color: #fff; paint-order: stroke; -webkit-text-stroke: 0.28em #1f5d74; }
 
-/* 手ぬぐい（今やること）と手桶。下の右 */
+/* 手ぬぐい（今やること）は台と湯の間。手桶は下の右 */
 #bar, #goal { pointer-events: none; } #tools button { pointer-events: auto; }
-#bar { position: fixed; left: 50.6vw; right: 0.8vw; bottom: 0.8vh; height: 8.6vh; display: flex; gap: 0.7vw; align-items: stretch; }
-#say { flex: 1; margin: 0; min-width: 0; padding: 0 0.9vw; display: flex; flex-direction: column; justify-content: center; color: var(--ink); background: linear-gradient(#5fc3dd 0 0) 0 0/100% 4px no-repeat, linear-gradient(#5fc3dd 0 0) 0 100%/100% 4px no-repeat, #fffef8; box-shadow: 0 2px 0 #00000030; clip-path: polygon(0 0, 100% 0, 99% 25%, 100% 50%, 99% 75%, 100% 100%, 0 100%, 1% 75%, 0 50%, 1% 25%); line-height: 1.25; }
-#say { position: relative; padding-right: 5em; } #say b, #say span { white-space: nowrap; } #say b { font-size: 1.02em; } #say span { font-size: 0.92em; color: #7a6a58; } #say i { position: absolute; right: 1.1em; top: 50%; translate: 0 -50%; font: 700 1.05em/1.1 Bahnschrift, Meiryo, sans-serif; color: #2b6f8a; text-align: center; } #say i.few { color: #d0402c; }
+#bar { position: fixed; right: 0.8vw; bottom: 0.8vh; height: 8.6vh; display: flex; gap: 0.7vw; align-items: stretch; }
+#say { position: fixed; left: 50.6vw; width: 48.4vw; top: 28.3vh; height: 8.3vh; margin: 0; padding: 0 0.9vw; display: flex; flex-direction: column; justify-content: center; color: var(--ink); background: linear-gradient(#5fc3dd 0 0) 0 0/100% 4px no-repeat, linear-gradient(#5fc3dd 0 0) 0 100%/100% 4px no-repeat, #fffef8; box-shadow: 0 2px 0 #00000030; clip-path: polygon(0 0, 100% 0, 99% 25%, 100% 50%, 99% 75%, 100% 100%, 0 100%, 1% 75%, 0 50%, 1% 25%); line-height: 1.25; }
+#say { padding-right: 5em; } #say b, #say span { white-space: nowrap; } #say b { font-size: 1.02em; } #say span { font-size: 0.92em; color: #7a6a58; } #say i { position: absolute; right: 1.1em; top: 50%; translate: 0 -50%; font: 700 1.05em/1.1 Bahnschrift, Meiryo, sans-serif; color: #2b6f8a; text-align: center; } #say i.few { color: #d0402c; }
 #tools { display: flex; gap: 0.35vw; }
 #tools button { width: 4.1vw; min-width: 45px; padding: 0; display: grid; place-items: center; align-content: center; gap: 1px; font-size: max(11px, 0.76em); color: #4a2c14; border: 2px solid #6a3b16; border-radius: 5px 5px 12px 12px / 5px 5px 16px 16px; background: linear-gradient(#0000 26%, #a8693a 26% 32%, #0000 32% 72%, #a8693a 72% 78%, #0000 78%), repeating-linear-gradient(90deg, #f0c48a 0 11px, #e2b074 11px 13px); }
 #tools svg { width: 2.4em; height: 2em; display: block; stroke: #4a2c14; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -39,7 +39,7 @@ body[data-act="late"] #acts { left: 61vw; top: 8.2vh; gap: 0.6vw; }
 body[data-act="late"] #acts button { min-width: 0; min-height: 2.1em; padding: 0.1em 0.9em; font-size: 1.05em; }
 body[data-screen="result"] #acts { left: 0; right: 0; bottom: 2.4vh; }
 body:not([data-screen="play"]) #bar #say, body:not([data-screen="play"]) #goal { display: none; }
-body:not([data-screen="play"]) #bar { left: auto; }
+
 body[data-screen="title"] #bar, body[data-screen="result"] #bar { display: none; }
 
 /* 窓：のれんの下に出る、たたんだ手ぬぐい */
