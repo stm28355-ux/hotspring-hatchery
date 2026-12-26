@@ -14,7 +14,7 @@ const chainSum = (bonus) => (seed) => { const s = newGame({ place: 1, seed }), i
 export const GAINS = [
   { text: '同じ種で同じ数のコブがぶつかると、合体して1段上がる', what: 'なぎさの湯で勝つ速さ（合体を選ぶ ÷ 丸ごとつなぐだけ）', on: speed(0, 'straight'), off: (seed) => { const { s } = play({ place: 0, seed, days: 40 }, '押すだけの人'); return 100 / (s.over === 'win' ? s.day : 45); } },
   { text: '2回続くごとに、おまけで1段上がる', what: '2チェイン以上で生まれる子の力の合計', on: chainSum(true), off: chainSum(false) },
-  { text: '入口の客も、親に選べる', what: 'わかばの湯で勝つ速さ（客も親にする ÷ 手持ちだけ）', on: speed(1, 'straight'), off: speed(1, 'straight', { guests: false }) },
+  { text: '入口の客も、親に選べる', what: 'ゆきどけの湯で勝つ速さ（客も親にする ÷ 手持ちだけ）', on: speed(4, 'straight'), off: speed(4, 'straight', { guests: false }) },
   { text: 'さめた湯を、すぐあたためる', what: 'ゆきどけの湯で勝つ速さ（湯の花を使う ÷ 使わない）', on: speed(4, 'looker'), off: speed(4, 'looker', { warm: false }) },
   { text: '番人に勝つと、その番人の湯があく', what: 'かざんの湯で勝つ速さ（あいた湯を使う ÷ まる湯だけ）', on: speed(5, 'looker'), off: speed(5, 'looker', { pools: (p) => p === 'maru' }) },
   { text: '矢印の先の種が、元の種に2倍つよい', what: '同じ数のコブで、番人の先頭をけずれる量（強い種 ÷ 同じ種）', on: (seed) => { const f = newGame({ place: 1, seed }).foes[1].rings, k = kindOf(f[0]); return sumOf(f) - battle([ring((k + 1) % 3, levelOf(f[0]))], f).need; }, off: (seed) => { const f = newGame({ place: 1, seed }).foes[1].rings; return sumOf(f) - battle([ring(kindOf(f[0]), levelOf(f[0]))], f).need; } },

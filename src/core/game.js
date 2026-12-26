@@ -12,11 +12,11 @@ const dice = (seed) => { let s = seed >>> 0; return { r: () => { const [v, n] = 
 // となりが合体しないコブの列にする（生まれつきの体には、同じコブが並ばない）
 const calm = (rs) => { const out = []; for (const r of rs) { let x = r; while (out.length && fits(out[out.length - 1], x)) x = ring(kindOf(x), Math.max(1, levelOf(x) - 1) === levelOf(x) ? levelOf(x) + 1 : levelOf(x) - 1); out.push(x); } return out; };
 
-// 客：小さなコブが2〜3つ。段は 1〜3（後の日ほど少しだけ大きい）
+// 客：コブが2〜3つ。段は 1〜3 に、日数×0.6 を足す（後の日ほど大きいコブを連れて来る。小さいままだと、3日目から誰も親にしない）
 function guest(d, pl, day) {
-  const n = 2 + d.int(2), lift = Math.floor(day / 6);
+  const n = 2 + d.int(2), lift = Math.floor(day * 0.6);
   const rs = [];
-  for (let i = 0; i < n; i++) rs.push(ring(d.r() < 0.34 && pl.kinds.length > 3 ? d.pick(pl.kinds.slice(3)) : d.int(3), pl.guest + d.int(3) + (d.r() < 0.5 ? lift : 0)));
+  for (let i = 0; i < n; i++) rs.push(ring(d.r() < 0.34 && pl.kinds.length > 3 ? d.pick(pl.kinds.slice(3)) : d.int(3), Math.min(20, pl.guest + d.int(3) + (d.r() < 0.6 ? lift : lift >> 1))));
   return calm(rs);
 }
 // 番人・ぬし：合計がおよそ 2^power になるコブの列。主な種を1つ持つ
@@ -136,9 +136,11 @@ export { battle as battleOf } from './rules.js';
 export const fightsAt = (s) => s.foes.filter((f, i) => !f.out && bestFor(s, i)?.r.win).length;
 // 手を1つずつ戻せる形で進める（画面と、記録の組み立て直しが同じ物を使う）
 export function stepper(hist = []) { return (s, a) => { if (a.t === 'undo') return hist.pop() ?? s; const n = act(s, a); if (n !== s) hist.push(s); return n; }; }
-// 合図（きらきら）：いま合体できるコブのうち、一番大きい数の組と、チェインが一番長く続く組。{ 'id/番号' } の集まり。.chain はチェインの組だけ
+// 合図（きらきら）：いま合体できるコブのうち、一番大きい数の組と、それより大きくなるチェインの組。{ 'id/番号' } の集まり。.chain はチェインの組だけ
 export function chains(s, ps = parents(s)) {
-  let best = 1; const out = new Set(); for (const a of ps) for (const b of ps) if (a !== b) { const A = s.all[a].r, B = s.all[b].r; for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) if (fits(A[i], B[j])) { const n = quick(A, i, B, j).chain; if (n < 2 || n < best) continue; if (n > best) { best = n; out.clear(); } out.add(`${a}/${i}`); out.add(`${b}/${j}`); } }
+  // 一番大きい組をふつうに合体させるより、大きいコブができるチェインだけを教える（小さいコブのチェインを追うと、育たない）
+  let best = 0, plain = 0; const out = new Set(), l = []; for (const a of ps) for (const b of ps) if (a !== b) { const A = s.all[a].r, B = s.all[b].r; for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) if (fits(A[i], B[j])) { plain = Math.max(plain, levelOf(A[i]) + 1); const k = quick(A, i, B, j); if (k.chain > 1) l.push([Math.max(...k.rings.map(levelOf)), `${a}/${i}`, `${b}/${j}`]); } }
+  for (const [v] of l) best = Math.max(best, v); if (best > plain) for (const [v, x, y] of l) if (v === best) { out.add(x); out.add(y); }
   return out;
 }
 export function hints(s) {

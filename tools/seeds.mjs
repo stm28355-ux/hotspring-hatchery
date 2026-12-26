@@ -15,7 +15,7 @@ const job = ({ p, seeds }) => seeds.map((seed) => {
   return { seed, pairs, main: k.indexOf(Math.max(...k)), pro: go('やり直す人'), plain: go('まっすぐな人'), easy: fightsAt(s), chain: chains(s).size };
 });
 if (!worker(job)) {
-  const many = Number(process.argv[2] || 56), jobs = PLACES.flatMap((_, p) => chunk(seedsOf(many), 3).map((seeds) => ({ p, seeds }))), res = await par(jobs, import.meta.url, job, 22), out = [];
+  const many = Number(process.argv[2] || 56), jobs = PLACES.flatMap((_, p) => chunk(seedsOf(p ? many : many * 2), 3).map((seeds) => ({ p, seeds }))), res = await par(jobs, import.meta.url, job, 22), out = [];
   for (const [p, pl] of PLACES.entries()) {
     const all = jobs.flatMap((j, i) => (j.p === p ? res[i] : [])), ok = all.filter((x) => x.pairs >= 3 && !x.easy && (p > 0 || x.chain) && x.pro >= pl.days * 0.42 && x.pro <= pl.days * 0.78 && x.plain <= pl.days + 4), left = [[], [], []]; for (const x of ok) left[x.main].push(x);
     if (p === 0) for (const l of left) l.sort((a, b) => a.plain - b.plain);
