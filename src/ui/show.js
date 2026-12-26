@@ -1,10 +1,10 @@
 // 見せ場：生まれる所・力くらべ・作戦の図・くもった窓の題名・湯めぐりの島・家系図。
-import { battle, edge, kindOf, KINDS, levelOf, powerAt, speciesOf, sumOf, valueOf } from '../core/rules.js';
+import { K, battle, edge, kindOf, KINDS, levelOf, powerAt, speciesOf, sumOf, valueOf } from '../core/rules.js';
 import { SPECIES } from '../core/names.js';
 import { PLACES } from '../core/places.js';
 import { BOSS_ACC, COL, coat, digits, lengthOf, monster, short, spot, star } from './look.js';
 import { PAL, basin, blob, steam } from './scenery.js';
-import { FONT, flag, text } from './view.js';
+import { FONT, flag, stool, text } from './view.js';
 import { man } from './format.js';
 
 const TAU = Math.PI * 2, clamp = (x) => Math.max(0, Math.min(1, x)), out = (x) => 1 - (1 - clamp(x)) ** 3, back = (x) => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
@@ -22,7 +22,7 @@ const drops = (c, x, y, r, u, col) => { if (u >= 1) return; for (let i = 0; i < 
 // 時の区切り：よせる → つなぎ目の合体（1つずつ）→ 湯の力 → 名前 → とんで帰る
 export function birthPlan(kid, pool) {
   const acts = [], T = { join: 0.5 }; let at = 0.62, step = 0.36;
-  for (const q of kid.steps) { acts.push({ ...q, pos: q.at, at, dur: step }); at += step; step = Math.max(0.2, step * 0.93); }
+  for (const q of kid.steps) { acts.push({ ...q, pos: q.at, at, dur: step }); at += q.up ? Math.max(step, 0.75) : step; step = Math.max(0.2, step * 0.93); }
   const last = kid.steps.length ? kid.steps[kid.steps.length - 1].rings : kid.born;
   if (last.join() !== [...kid.rings, ...kid.lost].join()) { acts.push({ at: at + 0.05, dur: 0.45, power: pool, rings: [...kid.rings, ...kid.lost] }); at += 0.5; }
   if (kid.lost.length) { acts.push({ at, dur: 0.4, lost: kid.lost.length, rings: kid.rings }); at += 0.4; }
@@ -44,7 +44,7 @@ export function drawBirth(c, w, h, A, t, pal) {
     const prev = idx > 0 ? T.acts[idx - 1].rings.length : kid.born.length, n = rs.length, e = cur ? out(age / 0.16) : 1, x = xOf(prev, r) + (xOf(n, r) - xOf(prev, r)) * e;
     monster(c, rs, look, x, y, r, { t: t * 1.5, squash: (i) => 1, alpha: null });
     if (u < T.join + 0.3) drops(c, spot(cut, x, r) + r * 0.8, y, r, (u - T.join) / 0.3, pal.water[1]);
-    if (cur && !cur.lost && !cur.power) { const X = spot(cur.pos, x, r), z = age / cur.dur; const pop = 1 + 0.42 * (1 - clamp(age / 0.2)); coat(c, cur.to, X, y, r * pop, { pat: look.pat }); digits(c, short(valueOf(cur.to)), X, y + r * pop * 0.13, r * pop, COL[kindOf(cur.to)].line); burst(c, X, y, r, clamp(age / 0.34), cur.up ? '#ff5fa8' : '#ffb300'); if (cur.up) text(c, `おまけ ＋${cur.up}段`, X, y + r * 2.5, r * 0.8, '#fff', { line: '#c2307a' }); drops(c, X, y - r, r, clamp(age / 0.4), COL[kindOf(cur.to)].base); }
+    if (cur && !cur.lost && !cur.power) { const X = spot(cur.pos, x, r), z = age / cur.dur; const pop = 1 + 0.42 * (1 - clamp(age / 0.2)); coat(c, cur.to, X, y, r * pop, { pat: look.pat }); digits(c, short(valueOf(cur.to)), X, y + r * pop * 0.13, r * pop, COL[kindOf(cur.to)].line); burst(c, X, y, r, clamp(age / 0.34), cur.up ? '#ff5fa8' : '#ffb300'); if (cur.up && u < T.name) { text(c, `${kid.chain > 1 ? `${kid.chain}チェインの ` : ''}おまけ ＋${cur.up}段`, w / 2, y + r * 2.7, r * 0.95 * back(clamp(age / 0.18)), '#fff', { line: '#c2307a', lw: 0.26 }); } drops(c, X, y - r, r, clamp(age / 0.4), COL[kindOf(cur.to)].base); }
     if (cur?.power) for (let i = 0; i < rs.length; i++) burst(c, spot(i, x, r), y, r * 0.8, clamp(age / 0.4 - i * 0.05), '#5fdcd9');
     const chain = cur?.chain ?? (idx >= 0 ? T.acts.slice(0, idx + 1).reverse().find((q) => q.chain)?.chain : 0);
     if (chain) { const big = r * (1.25 + Math.min(chain, 7) * 0.2), z = back(Math.min(1, (u - T.acts.find((q) => q.chain === chain && !q.up).at) / 0.18)); text(c, `${chain}チェイン`, w / 2, y - r * 3.7, big * z, ['#fff', '#fff', '#fff3a8', '#ffe066', '#ffc53d', '#ff9f43', '#ff7a5c'][Math.min(6, chain)], { line: '#8a3a1c', lw: 0.26 }); }
@@ -81,6 +81,7 @@ export function drawMatch(c, w, h, M, t, L) {
   const r = Math.min(h * 0.036, (W * 0.485) / lengthOf(Math.max(5, Math.max(mine.length, foe.length)))), y = Y0 + h * 0.2, gap = r * 1.75;
   monster(c, foe, lf, X0 + W / 2 - gap, y, r, { flip: true, t }); monster(c, mine, lm, X0 + W / 2 + gap, y, r, { t: t + 1 });
   text(c, boss ? 'ぬし' : '番人', X0 + W * 0.25, y + r * 2.1, px, '#8a5a34'); text(c, 'こちら', X0 + W * 0.75, y + r * 2.1, px, '#2b6f8a');
+  if (M.seat) { const R = px * 0.62; text(c, '席', X0 + W * 0.75 - (Math.max(M.seat, mine.length) / 2) * R * 1.9 - px, y + r * 3.45, px, '#8a5a34'); for (let i = 0; i < Math.max(M.seat, mine.length); i++) { const X = X0 + W * 0.75 + (i - (Math.max(M.seat, mine.length) - 1) / 2) * R * 1.9; if (i < M.seat) stool(c, X, y + r * 3.45, R, { on: i < mine.length }); else { c.strokeStyle = '#d0402c'; c.lineWidth = R * 0.3; const z = R * 0.5, Y = y + r * 3.45; c.beginPath(); c.moveTo(X - z, Y - z); c.lineTo(X + z, Y + z); c.moveTo(X + z, Y - z); c.lineTo(X - z, Y + z); c.stroke(); } } }
   // ぶつかる順の札
   const n = res.steps.length, two = n > 7, cols = two ? Math.ceil(n / 2) : n, cw = Math.min(W * 0.94 / cols, h * 0.19), q = Math.min(cw * 0.3, h * (two ? 0.027 : 0.042));
   res.steps.forEach((s, k) => {
@@ -88,9 +89,10 @@ export function drawMatch(c, w, h, M, t, L) {
     const one = (ring, v, X, Y, win, sm) => { c.save(); c.globalAlpha = win ? 1 : 0.5; coat(c, ring, X, Y, q); digits(c, short(sm ? Math.ceil(v) : Math.floor(v)), X, Y + q * 0.13, q, COL[kindOf(ring)].line); c.restore(); if (!win) { c.strokeStyle = '#d0402c'; c.lineWidth = q * 0.24; c.lineCap = 'round'; const z = q * 0.36, a = X + q * 0.95, b = Y - q * 0.75; c.beginPath(); c.moveTo(a - z, b - z); c.lineTo(a + z, b + z); c.moveTo(a + z, b - z); c.lineTo(a - z, b + z); c.stroke(); } };
     one(foe[s.j], s.b, x, yy - q * 1.75, bw, true); one(mine[s.i], s.a, x, yy + q * 1.95, aw, false);
     text(c, s.m === 2 ? '×2' : s.m === 0.5 ? '半分' : '・', x, yy + q * 0.12, q * (s.m === 1 ? 0.8 : 0.95), s.m === 2 ? '#d0402c' : s.m === 0.5 ? '#5b7fa8' : '#b9a78c');
+    { const horn = (rs, i) => i > 0 && kindOf(rs[i - 1]) === K.RAPPA && kindOf(rs[i]) !== K.RAPPA, note = (z, X, Y, col) => text(c, z, X, Y, Math.max(9.5, q * 0.62), col); if (horn(foe, s.j)) note('ラッパ×2', x, yy - q * 3.35, '#a04a86'); if (horn(mine, s.i)) note('ラッパ×2', x, yy + q * 3.35, '#a04a86'); if (s.thorn) note(s.thorn === 'mine' ? 'トゲ：つぎの こちらが半分' : 'トゲ：つぎの相手が半分', x, yy + q * (s.thorn === 'mine' ? -3.35 : 3.35), '#5a5f9a'); }
     if (kk < tot - 1) text(c, '›', x + cw / 2, yy + q * 0.1, q * 1.2, '#b9a78c');
   });
-  const Y = Y0 + H * 0.835; if (res.win) text(c, `勝てる。のこり ${man(res.left)}`, X0 + W / 2, Y, px * 1.5, '#d0402c'); else text(c, `あと ${man(Math.ceil(res.need))} たりない`, X0 + W / 2, Y, px * 1.5, '#3d6796');
+  const Y = Y0 + H * 0.835; if (res.win) text(c, res.left < 1 ? 'ぎりぎり 勝てる' : `勝てる。のこり ${man(res.left)}`, X0 + W / 2, Y, px * 1.5, '#d0402c'); else text(c, res.strong ? `席に ${res.over}コブ 長い` : `あと ${man(Math.ceil(res.need))} たりない`, X0 + W / 2, Y, px * 1.5, '#3d6796');
   if (h > 450) text(c, '右の子を押すと、いどむ子を替えられる', X0 + W / 2, Y + px * 1.75, px * 0.95, '#8a7a66', { w: 400 });
 }
 

@@ -1,7 +1,7 @@
 // 遊ぶ画面の置き場所と絵。心臓部の state と、画面だけの状態（ui）から、毎フレーム描く。
 import { PLACES } from '../core/places.js';
-import { POOLS, breed, fits, kindOf, sumOf, valueOf, KINDS } from '../core/rules.js';
-import { GUESTS, battleOf, leaver, poolsOpen } from '../core/game.js';
+import { POOLS, bonusOf, breed, fits, kindOf, sumOf, valueOf, KINDS } from '../core/rules.js';
+import { GUESTS, duel, leaving, poolsOpen } from '../core/game.js';
 import { ACCS, BOSS_ACC, COL, GUARD_ACC, NUM, coat, digits, lengthOf, lookOf, monster, spot, star } from './look.js';
 import { PAL, paint, shimmer, soak, steam } from './scenery.js';
 import { man } from './format.js';
@@ -75,10 +75,10 @@ export function makeView(cv) {
         c.save(); c.shadowColor = '#ffffff'; c.shadowBlur = hot ? 26 : 14; monster(c, k.rings, g, x0, b.y - kr * 0.55, kr, { t, bob: hot ? 1.6 : 0.6 }); c.restore();
         if (kids.length > 1) monster(c, kids[1].rings, g, x0 + b.rx * 0.12, b.y - kr * 1.9, kr * 0.62, { t: t + 1, nums: false });
         soak(c, x0 - kr * 1.1, x0 + kr * (lengthOf(k.rings.length) - 1.6), b.y + kr * 0.12, kr, p, t);
-        const y = b.y + b.ry + px * 0.35, wins = winsOf(s, k.rings, V.cache), better = sumOf(k.rings) > Math.max(sumOf(A), sumOf(B)); let x = b.x - b.rx * 0.5;
+        const y = b.y + b.ry + px * 0.35, wins = winsOf(s, kids, V.cache), better = sumOf(k.rings) > Math.max(sumOf(A), sumOf(B)); let x = b.x - b.rx * 0.5;
         x += force(c, x, y, px * 1.05, sumOf(k.rings), { bd: hot ? '#e2503c' : undefined }).w / 2 + px * 0.6; if (better) { rise(c, x + px * 0.15, y, px * 0.62); x += px * 1.15; }
-        if (k.chain) { const z = `${k.chain}チェイン`; c.font = `700 ${px}px ${NUM},${FONT}`; const W = c.measureText(z).width + px * 1.1; plate(c, x + W / 2, y, z, px, { bg: '#ffe07a', bd: '#b97a1c' }); x += W + px * 0.5; }
-        if (wins.length) plate(c, x + px * 2.6, y, '勝てる', px, { bg: '#e2503c', ink: '#fff', bd: '#8a2418', icon: (X, Y) => flag(c, X, Y, px * 0.5) });
+        if (k.chain) { const z = `${k.chain}チェイン${k.chain > 1 ? ` +${bonusOf(k.chain)}段` : ''}`; c.font = `700 ${px}px ${NUM},${FONT}`; const W = c.measureText(z).width + px * 1.1; plate(c, x + W / 2, y, z, px, { bg: k.chain > 1 ? '#ffd0e6' : '#ffe07a', bd: k.chain > 1 ? '#c2307a' : '#b97a1c' }); x += W + px * 0.5; }
+        if (wins.length) plate(c, x + px * 2.3, y, '勝てる', px, { bg: '#e2503c', ink: '#fff', bd: '#8a2418', icon: (X, Y) => flag(c, X, Y, px * 0.5) }); else if (wins.long) plate(c, x + px * 3, y, `${wins.long.over}コブ長い`, px, { bg: '#fff', ink: '#a02c1c', bd: '#a02c1c', icon: (X, Y) => stool(c, X, Y, px * 0.6, { bad: true }) });
       } else {
         const q = L.low ? 0.8 : 1; poolIcon(c, id, b.x - b.rx * 0.62, b.y - b.ry * 0.05, b.ry * 0.62, t);
         text(c, POOLS[id].name, b.x - b.rx * 0.34, b.y - b.ry * (L.low && on ? 0 : 0.3), px * (L.low ? 1.05 : 1.25), '#fff', { a: 'left', line: '#1f5d74' });
@@ -86,7 +86,7 @@ export function makeView(cv) {
         if (!on && s.flowers > 0) { const X = b.x + b.rx * 0.78, Y = b.y - b.ry * 0.9 - Math.abs(Math.sin(t * 2)) * 3; flower(c, X, Y, px * 0.85); text(c, 'あたためる', X, Y + px * 1.45, px * 0.95, '#fff', { line: '#9a3f63' }); }
       }
     };
-    const open = ui.hover?.act === 'pool' && two ? winsOf(s, breed(A, sel.a.i, B, sel.b.j, ui.hover.id)[0].rings, V.cache) : [];
+    const seen = !two ? [] : (ui.hover?.act === 'pool' ? [ui.hover.id] : poolsOpen(s)).map((id) => winsOf(s, breed(A, sel.a.i, B, sel.b.j, id), V.cache)), open = seen.flat(), long = seen.map((v) => v.long).filter(Boolean);
     const guard = (i, b, r) => {
       const f = s.foes[i], l = V.foeLook(s, i), len = lengthOf(f.rings.length), x0 = b.x + (len / 2 - 1.45) * r, y = b.y - r * 0.45, can = ui.can?.[i]?.r.win;
       steam(c, b, t + i, 0.3, 3); const hot = ui.hover?.act === 'foe' && ui.hover.i === i;
@@ -95,27 +95,31 @@ export function makeView(cv) {
       hit({ act: 'foe', i, x: b.x - b.rx, y: y - r * 2.1, w: b.rx * 2, h: r * 2.1 + b.ry * 2 + b.drop * 0.4, name: f.boss ? 'ぬし' : `番人${i + 1}` });
       const Y = b.y + b.ry + px * 0.35, q = f.boss ? 1.25 : 1; force(c, b.x + b.rx * (f.boss ? 0.36 : 0.42), Y, px * 1.05 * q, sumOf(f.rings));
       if (f.boss) { text(c, `ぬし`, b.x + b.rx * 0.08, Y, px * 1.35, '#fff', { line: p.ink, a: 'right' }); if (!can) for (let k = 0; k < 3; k++) { const u = (t * 0.35 + k / 3) % 1; c.globalAlpha = Math.sin(u * Math.PI); text(c, 'Z', x0 + r * (1.5 + u * 1.6), y - r * (1.4 + u * 1.6), r * (0.5 + u * 0.5), '#fff', { line: p.ink }); c.globalAlpha = 1; } } else if (f.pool) { const X = b.x - b.rx * 0.52; plate(c, X, Y, POOLS[f.pool].name, px * 0.95, { bg: '#e2fbfa', bd: '#3a9fae', ink: '#1d5f70' }); } else { const X = b.x - b.rx * 0.5; plate(c, X, Y, '湯の花', px * 0.95, { bg: '#fff0f6', bd: '#d88aa8', ink: '#8a3a5c' }); }
+      if (f.seat) { const R = r * (f.boss ? 0.3 : 0.36), tooLong = !can && !open.includes(i) && long.find((q) => q.i === i); for (let k = 0; k < f.seat; k++) stool(c, b.x + (k - (f.seat - 1) / 2) * R * 2.1, b.y + b.ry * 0.62, R, { bad: !!tooLong }); if (tooLong) text(c, `あと${tooLong.over}コブ 短ければ勝てる`, b.x, b.y - b.ry * (f.boss ? 1.55 : 2.2), px * 1.05, '#fff', { line: '#a02c1c' }); }
       if (can || open.includes(i)) { const X = b.x + b.rx * 0.9, y2 = y - r * 1.3 - Math.abs(Math.sin(t * 3.2)) * r * 0.35; flag(c, X, y2, r * 0.75); text(c, can ? '勝てる' : 'この子なら', X - r * 0.2, y2 + r * 1.35, px, '#fff', { line: '#a02c1c', a: 'right' }); }
     };
     [n, ...L.foes.map((_, i) => i)].forEach((i) => { const b = i === n ? L.boss : L.foes[i], f = s.foes[i]; if (!f.out) guard(i, b, i === n ? L.br : L.fr); else if (f.pool) pool(f.pool, b); else if (i !== n) { steam(c, b, t, 0.25, 2); for (let k = 0; k < 3; k++) flower(c, b.x + (k - 1) * b.rx * 0.4, b.y + Math.sin(t + k * 2) * 3, L.fr * 0.45); } });
     pool('maru', L.maru);
     // ---- 入口の客と、手持ち ----
+    const offs = leaving(s, two && ui.hover?.act === 'pool' && ui.hover.id === 'kagami' ? 2 : 1); // 旅に出る子（かがみ湯は2匹生まれるので、2匹）
+    const lost = two ? Math.min(B.length - 1 - sel.b.j, breed(A, sel.a.i, B, sel.b.j, ui.hover?.act === 'pool' ? ui.hover.id : 'maru')[0].lost.length) : 0; // 7つをこえて、こぼれるコブ
     const pick = (id, x, y, r0, where) => {
       const m = s.all[id], r = where === 'own' ? L.rOf(m.r.length) : r0, l = look(s, id), isA = sel.a?.id === id, isB = sel.b?.id === id, len = lengthOf(m.r.length);
       if (ui.hide?.has(id)) return;
-      const hop = ui.hop?.get(id) ?? 0; monster(c, m.r, where === 'own' ? { ...l, acc: 'towel' } : { ...l, acc: 'none' }, x, y - hop, r, { t, alpha: isA ? (i) => (i <= sel.a.i ? 1 : 0.32) : isB ? (i) => (i >= sel.b.j ? 1 : 0.32) : null });
+      const hop = ui.hop?.get(id) ?? 0; monster(c, m.r, where === 'own' ? { ...l, acc: 'towel' } : { ...l, acc: 'none' }, x, y - hop, r, { t, alpha: isA ? (i) => (i <= sel.a.i ? 1 : 0.32) : isB ? (i) => (i >= sel.b.j && i < m.r.length - lost ? 1 : 0.32) : null });
+      if (isB && lost) for (let k = 0; k < lost; k++) { const X = spot(m.r.length - 1 - k, x, r, false), z = r * 0.5; c.lineCap = 'round'; for (const [lw, col] of [[r * 0.42, '#fff'], [r * 0.24, '#d0402c']]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(X - z, y - z); c.lineTo(X + z, y + z); c.moveTo(X + z, y - z); c.lineTo(X - z, y + z); c.stroke(); } }
       if (where === 'own') soak(c, x - r * 1.1, x + r * (len - 1.6), y + r * 0.62, r, p, t);
       m.r.forEach((q, i) => {
         const X = spot(i, x, r, false), here = (isA && sel.a.i === i) || (isB && sel.b.j === i), drag = ui.drag && ui.drag.id === id && ui.drag.i === i;
-        const same = sel.a && !sel.b && !isA && fits(A[sel.a.i], q), hov = ui.hover?.act === 'ring' && ui.hover.id === id && ui.hover.i === i;
-        if (here || drag) { c.strokeStyle = '#fff'; c.lineWidth = r * 0.34; c.beginPath(); c.arc(X, y, r * 1.12, 0, TAU); c.stroke(); c.strokeStyle = '#e2503c'; c.lineWidth = r * 0.2; c.stroke(); } else if (same) { const z = 1.12 + 0.1 * Math.sin(t * 6); c.strokeStyle = '#fffbe0'; c.lineWidth = r * 0.34; c.beginPath(); c.arc(X, y, r * z, 0, TAU); c.stroke(); c.strokeStyle = '#ffb300'; c.lineWidth = r * 0.2; c.stroke(); } else if (hov && !busy) { c.strokeStyle = '#ffffffdd'; c.lineWidth = r * 0.16; c.beginPath(); c.arc(X, y, r * 1.1, 0, TAU); c.stroke(); }
-        if (!sel.a && !busy && ui.pairs?.has(`${id}/${i}`)) { const u = Math.sin(t * 2.4 + X * 0.05); c.globalAlpha = 0.55 + 0.45 * u; c.fillStyle = '#fff'; const q2 = r * 0.24 * (0.8 + 0.3 * u), X2 = X + r * 0.62, Y2 = y - r * 0.6; c.beginPath(); c.moveTo(X2, Y2 - q2 * 1.8); c.quadraticCurveTo(X2, Y2, X2 + q2 * 1.8, Y2); c.quadraticCurveTo(X2, Y2, X2, Y2 + q2 * 1.8); c.quadraticCurveTo(X2, Y2, X2 - q2 * 1.8, Y2); c.quadraticCurveTo(X2, Y2, X2, Y2 - q2 * 1.8); c.fill(); c.strokeStyle = '#ffb300'; c.lineWidth = 1; c.stroke(); c.globalAlpha = 1; }
+        const same = sel.a && !sel.b && !isA && fits(A[sel.a.i], q), even = !same && sel.a && !sel.b && !isA && s.cool.soroi === 0 && fits(A[sel.a.i], q, 'soroi'), hov = ui.hover?.act === 'ring' && ui.hover.id === id && ui.hover.i === i;
+        if (here || drag) { c.strokeStyle = '#fff'; c.lineWidth = r * 0.34; c.beginPath(); c.arc(X, y, r * 1.12, 0, TAU); c.stroke(); c.strokeStyle = '#e2503c'; c.lineWidth = r * 0.2; c.stroke(); } else if (same) { const z = 1.12 + 0.1 * Math.sin(t * 6); c.strokeStyle = '#fffbe0'; c.lineWidth = r * 0.34; c.beginPath(); c.arc(X, y, r * z, 0, TAU); c.stroke(); c.strokeStyle = '#ffb300'; c.lineWidth = r * 0.2; c.stroke(); } else if (even) { c.strokeStyle = '#fff'; c.lineWidth = r * 0.3; c.beginPath(); c.arc(X, y, r * 1.12, 0, TAU); c.stroke(); c.setLineDash([r * 0.34, r * 0.24]); c.strokeStyle = '#1f9fc0'; c.lineWidth = r * 0.17; c.stroke(); c.setLineDash([]); } else if (hov && !busy) { c.strokeStyle = '#ffffffdd'; c.lineWidth = r * 0.16; c.beginPath(); c.arc(X, y, r * 1.1, 0, TAU); c.stroke(); }
+        if (!sel.a && !busy && ui.pairs?.has(`${id}/${i}`)) { const link = ui.pairs.chain?.has(`${id}/${i}`), u = Math.sin(t * 2.4 + X * 0.05); c.globalAlpha = link ? 0.85 + 0.15 * u : 0.55 + 0.45 * u; c.fillStyle = link ? '#ff8ac4' : '#fff'; const q2 = r * (link ? 0.36 : 0.24) * (0.8 + 0.3 * u), X2 = X + r * 0.62, Y2 = y - r * 0.6; c.beginPath(); c.moveTo(X2, Y2 - q2 * 1.8); c.quadraticCurveTo(X2, Y2, X2 + q2 * 1.8, Y2); c.quadraticCurveTo(X2, Y2, X2, Y2 + q2 * 1.8); c.quadraticCurveTo(X2, Y2, X2 - q2 * 1.8, Y2); c.quadraticCurveTo(X2, Y2, X2, Y2 - q2 * 1.8); c.fill(); c.strokeStyle = link ? '#fff' : '#ffb300'; c.lineWidth = link ? 1.6 : 1; c.stroke(); c.globalAlpha = 1; }
         hit({ act: 'ring', id, i, x: X - r * 0.8, y: y - r * 1.5, w: r * 1.6, h: r * 2.6, name: `コブ:${id}/${i}` });
       });
       hit({ act: 'head', id, x: x - r * 1.3, y: y - r * 1.4, w: r * 2.3, h: r * 2.4, name: `頭:${id}` });
       if (where === 'own') force(c, x + r * 0.1, y + r * 1.62, px, sumOf(m.r));
       if (isA || isB) { const z = isA ? 'あたまがわ' : 'しっぽがわ', X = isA ? x + r * (0.85 + sel.a.i * 0.8) : x + r * (1.72 + ((sel.b.j + m.r.length - 1) / 2) * 1.6); text(c, z, X, y - r * 2.15, px * 1.05, '#fff', { line: isA ? '#c23a28' : '#2b6fb3' }); }
-      if (id === ui.leaver) { const X = x + r * (len - 1.35), Y = y - r * 0.6; c.save(); c.translate(X, Y); c.rotate(Math.sin(t * 2) * 0.08); c.beginPath(); c.roundRect(-r * 0.62, -r * 0.5, r * 1.24, r * 1.15, r * 0.25); c.fillStyle = '#d98b45'; c.fill(); c.strokeStyle = '#6a3b16'; c.lineWidth = 2; c.stroke(); c.beginPath(); c.arc(0, -r * 0.5, r * 0.3, Math.PI, 0); c.stroke(); c.fillStyle = '#ffe2b0'; c.fillRect(-r * 0.35, r * 0.05, r * 0.7, r * 0.3); c.restore(); text(c, '旅じたく', X - r * 0.2, Y + r * 1.2, px * 0.95, '#fff', { line: '#6a3b16' }); hit({ act: 'pack', id, x: X - r * 0.8, y: Y - r, w: r * 1.6, h: r * 2.4, name: '旅じたく' }); }
+      if (where === 'own' && offs.includes(id)) { const X = x + r * (len - 1.35), Y = y - r * 0.6; c.save(); c.translate(X, Y); c.rotate(Math.sin(t * 2) * 0.08); c.beginPath(); c.roundRect(-r * 0.62, -r * 0.5, r * 1.24, r * 1.15, r * 0.25); c.fillStyle = '#d98b45'; c.fill(); c.strokeStyle = '#6a3b16'; c.lineWidth = 2; c.stroke(); c.beginPath(); c.arc(0, -r * 0.5, r * 0.3, Math.PI, 0); c.stroke(); c.fillStyle = '#ffe2b0'; c.fillRect(-r * 0.35, r * 0.05, r * 0.7, r * 0.3); c.restore(); text(c, '旅じたく', X - r * 0.2, Y + r * 1.2, px * 0.95, '#fff', { line: '#6a3b16' }); hit({ act: 'pack', id, x: X - r * 0.8, y: Y - r, w: r * 1.6, h: r * 2.4, name: '旅じたく' }); }
     };
     s.guests.forEach((id, i) => pick(id, L.guests[i].x, L.guests[i].y, L.r, 'guest'));
     if (!s.late) { const m = s.all[s.next], q = L.r * 0.62, cx = L.next.x; c.save(); c.globalAlpha = 0.85; c.beginPath(); c.rect(0, 0, w * 0.985, h); c.clip(); monster(c, m.r, { ...look(s, s.next), acc: 'none' }, cx - q * 0.6, L.next.y, q, { t }); c.restore(); text(c, 'つぎの客', w * 0.957, L.deck.y + L.deck.h * 0.55, px * 0.95, '#fff', { line: p.ink }); }
@@ -131,6 +135,8 @@ export function makeView(cv) {
     days(c, w, h, s, t, px, ui.star);
     // 湯の花の残り
     const fx = w * 0.505 + px, fy = h * 0.118; flower(c, fx, fy, px * 0.8); text(c, `湯の花 ${s.flowers}`, fx + px * 1.1, fy, px * 1.05, '#fff', { a: 'left', line: p.ink });
+    // 新しい種類が3つたまると、湯の花が1つふえる
+    c.font = `700 ${px * 1.05}px ${FONT}`; const fw = c.measureText(`湯の花 ${s.flowers}`).width; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(fx + px * 1.75 + fw + i * px * 0.85, fy, px * 0.3, 0, TAU); c.fillStyle = i < s.seen.length % 3 ? '#ff7fb0' : '#ffffff66'; c.fill(); c.strokeStyle = p.ink; c.lineWidth = 1.3; c.stroke(); }
   };
   // お盆：コブを2つ選ぶと、手ぬぐいの所に、あいている湯ごとの子が並ぶ（左の湯まで手を動かさなくてよい）
   const tray = (c, s, ui, A, B, t, hit) => {
@@ -140,7 +146,7 @@ export function makeView(cv) {
       c.beginPath(); c.ellipse(X - (wide ? cw * 0.28 : 0), y + H * 0.36, wide ? q * 1.75 : q * 1.5, q * 1.15, 0, 0, TAU); c.fillStyle = '#2fb0c4'; c.fill(); poolIcon(c, id, X - (wide ? cw * 0.28 : 0), y + H * 0.36, q * 0.95, t);
       if (wide) { const len = lengthOf(k.rings.length), r = Math.min(H * 0.15, (cw * 0.5) / len); monster(c, k.rings, { eye: 0, mouth: 0, pat: 0, acc: 'none', ph: 0 }, X + cw * 0.17 - (len / 2 - 1.45) * r, y + H * 0.4, r, { t, nums: false }); }
       const up = v > par, p = Math.min(H * 0.24, cw * 0.22); text(c, man(v), X + (up ? p * 0.5 : 0), y + H * 0.75, p, up ? '#c2301c' : '#4b3a2c', { f: `${NUM},${FONT}` }); if (up) { c.font = `700 ${p}px ${NUM},${FONT}`; rise(c, X + p * 0.5 - c.measureText(man(v)).width / 2 - p * 0.65, y + H * 0.745, p * 0.55); }
-      if (winsOf(s, k.rings, V.cache).length) flag(c, X + cw * 0.36, y + H * 0.22, H * 0.15); hit({ act: 'pool', id, tray: true, x: X - cw / 2, y, w: cw, h: H, name: `盆:${id}` });
+      { const v2 = winsOf(s, breed(A, ui.sel.a.i, B, ui.sel.b.j, id), V.cache); if (v2.length) flag(c, X + cw * 0.36, y + H * 0.22, H * 0.15); else if (v2.long) stool(c, X + cw * 0.36, y + H * 0.24, H * 0.13, { bad: true }); } hit({ act: 'pool', id, tray: true, x: X - cw / 2, y, w: cw, h: H, name: `盆:${id}` });
     });
   };
   // 日めくりの手ぬぐい：ロープに干した枚数が、残りの日数
@@ -156,5 +162,7 @@ export function makeView(cv) {
 // 上向きの三角：親のどちらよりも強い
 const rise = (c, x, y, r) => { c.beginPath(); c.moveTo(x, y - r * 0.85); c.lineTo(x + r * 0.85, y + r * 0.7); c.lineTo(x - r * 0.85, y + r * 0.7); c.closePath(); c.fillStyle = '#ff5640'; c.fill(); c.strokeStyle = '#8a2418'; c.lineWidth = Math.max(1, r * 0.16); c.stroke(); };
 export const flag = (c, x, y, r) => { c.strokeStyle = '#5a2c1c'; c.lineWidth = r * 0.22; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - r * 0.6, y + r); c.lineTo(x - r * 0.6, y - r); c.stroke(); c.beginPath(); c.moveTo(x - r * 0.6, y - r); c.lineTo(x + r * 0.9, y - r * 0.45); c.lineTo(x - r * 0.6, y + r * 0.15); c.closePath(); c.fillStyle = '#ff5640'; c.fill(); c.strokeStyle = '#8a2418'; c.lineWidth = r * 0.12; c.stroke(); };
-// この体なら勝てる、まだ勝っていない番人の番号
-export function winsOf(s, rings, memo) { const key = `${s.place}/${s.seed}/${s.foes.map((f) => +f.out).join('')}/${rings.join()}`; let v = memo.get(key); if (!v) { v = s.foes.map((f, i) => (!f.out && battleOf(rings, f.rings).win ? i : -1)).filter((i) => i >= 0); memo.set(key, v); if (memo.size > 4000) memo.clear(); } return v; }
+// この体（かがみ湯なら2匹）で勝てる、まだ勝っていない番人の番号。long＝強さは足りるのに、席より長い時の { i, over }
+export function winsOf(s, kids, memo) { const key = `${s.place}/${s.seed}/${s.foes.map((f) => +f.out).join('')}/${kids.map((k) => k.rings.join()).join('+')}`; let v = memo.get(key); if (!v) { v = []; v.long = null; s.foes.forEach((f, i) => { if (f.out) return; const l = kids.map((k) => duel(k.rings, f)); if (l.some((r) => r.win)) v.push(i); else { const o = Math.min(...l.filter((r) => r.strong).map((r) => r.over)); if (o < 99) v.long = { i, over: o }; } }); memo.set(key, v); if (memo.size > 4000) memo.clear(); } return v; }
+// 席：木の風呂いす
+export const stool = (c, x, y, r, { on = true, bad = false } = {}) => { c.save(); c.translate(x, y); c.beginPath(); c.moveTo(-r * 0.62, r * 0.75); c.lineTo(-r * 0.5, -r * 0.1); c.lineTo(r * 0.5, -r * 0.1); c.lineTo(r * 0.62, r * 0.75); c.lineTo(r * 0.3, r * 0.75); c.lineTo(r * 0.22, r * 0.25); c.lineTo(-r * 0.22, r * 0.25); c.lineTo(-r * 0.3, r * 0.75); c.closePath(); c.fillStyle = bad ? '#ff9a86' : on ? '#e8b878' : '#d9cfc0'; c.fill(); c.strokeStyle = bad ? '#a02c1c' : '#6a3b16'; c.lineWidth = Math.max(1, r * 0.16); c.lineJoin = 'round'; c.stroke(); c.beginPath(); c.roundRect(-r * 0.78, -r * 0.42, r * 1.56, r * 0.42, r * 0.14); c.fillStyle = bad ? '#ffc0b2' : on ? '#ffdca6' : '#ece5da'; c.fill(); c.stroke(); c.restore(); };

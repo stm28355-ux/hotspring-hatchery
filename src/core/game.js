@@ -1,7 +1,7 @@
 // 1つの場所を遊ぶ1回ぶん。state は書き換えず、新しい state を返す。乱数は種から。
 import { rand } from './rng.js';
 import { PLACES } from './places.js';
-import { K, POOLS, battle, breed, fits, kindOf, levelOf, ring, speciesOf, sumOf, valueOf } from './rules.js';
+import { K, POOLS, battle, breed, fits, kindOf, levelOf, quick, ring, speciesOf, sumOf, valueOf } from './rules.js';
 
 export const SAVE_VERSION = 1;
 export const BATH = 8;      // 手持ちの湯に入れる数
@@ -40,7 +40,9 @@ export function newGame({ place = 0, seed = 1, days = 0 } = {}) {
   const m0 = d.int(3);
   const foes = [];
   for (let i = 0; i < pl.foes; i++) foes.push({ rings: guard(d, pl, pl.base + pl.grow * i, Math.min(6, 2 + Math.floor(i * 0.7) + d.int(2)), (m0 + i) % 3), pool: pools[i], out: false });
-  const boss = { rings: guard(d, pl, pl.boss, Math.min(7, 4 + d.int(2) + Math.floor(place / 2)), d.int(3), 0.74), boss: true, pool: null, out: false };
+  const seats = (r, extra) => (extra === undefined || extra === null ? 0 : r.length + extra); // 席：いどむ子のコブの数の上限（0 はなし）
+  foes.forEach((f, i) => { f.seat = i >= (pl.seatFrom ?? 0) ? seats(f.rings, pl.seat) : 0; });
+  const boss = { rings: guard(d, pl, pl.boss, pl.bossLen + d.int(2), d.int(3), 0.74), boss: true, pool: null, out: false }; boss.seat = seats(boss.rings, pl.bossSeat);
   const s = {
     v: SAVE_VERSION, place, seed, day: 1, days: days || pl.days, nextId: 1, all: {}, bath: [], guests: [], foes: [...foes, boss],
     cool: { maru: 0 }, flowers: 1, seen: [], over: null, pack: null,
@@ -69,6 +71,8 @@ export function leaver(s, not = []) {
   if (s.pack && s.bath.includes(s.pack) && !not.includes(s.pack)) return s.pack;
   return [...s.bath].filter((id) => !not.includes(id)).sort((x, y) => sumOf(s.all[x].r) - sumOf(s.all[y].r))[0];
 }
+// n 匹生まれる時に、旅に出る子
+export const leaving = (s, n = 1) => { const need = n - (BATH - s.bath.length); return need <= 0 ? [] : [...s.bath].sort((x, y) => (y === s.pack) - (x === s.pack) || sumOf(s.all[x].r) - sumOf(s.all[y].r)).slice(0, need); };
 function enter(s, id) {
   if (s.bath.length >= BATH) { const out = leaver(s); s.bath = s.bath.filter((x) => x !== out); s.gone = [...(s.gone ?? []), out]; s.pack = null; }
   s.bath = [...s.bath, id];
@@ -108,7 +112,7 @@ export function act(s0, a) {
   if (a.t === 'fight') {
     const f = s0.foes[a.foe];
     if (!f || f.out || !s0.bath.includes(a.m)) return s0;
-    const res = battle(s0.all[a.m].r, f.rings);
+    const res = duel(s0.all[a.m].r, f);
     if (!res.win) return s0;
     const s = { ...s0, all: { ...s0.all }, cool: { ...s0.cool }, stats: { ...s0.stats }, foes: s0.foes.map((x, i) => (i === a.foe ? { ...x, out: true, by: a.m } : x)), gone: [] };
     s.stats.wins++;
@@ -132,12 +136,16 @@ export { battle as battleOf } from './rules.js';
 export const fightsAt = (s) => s.foes.filter((f, i) => !f.out && bestFor(s, i)?.r.win).length;
 // 手を1つずつ戻せる形で進める（画面と、記録の組み立て直しが同じ物を使う）
 export function stepper(hist = []) { return (s, a) => { if (a.t === 'undo') return hist.pop() ?? s; const n = act(s, a); if (n !== s) hist.push(s); return n; }; }
-// 合図（きらきら）：いま合体できるコブのうち、一番大きい数の組だけ。{ 'id/番号' } の集まり
+// 合図（きらきら）：いま合体できるコブのうち、一番大きい数の組と、チェインが一番長く続く組。{ 'id/番号' } の集まり。.chain はチェインの組だけ
+export function chains(s, ps = parents(s)) {
+  let best = 1; const out = new Set(); for (const a of ps) for (const b of ps) if (a !== b) { const A = s.all[a].r, B = s.all[b].r; for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) if (fits(A[i], B[j])) { const n = quick(A, i, B, j).chain; if (n < 2 || n < best) continue; if (n > best) { best = n; out.clear(); } out.add(`${a}/${i}`); out.add(`${b}/${j}`); } }
+  return out;
+}
 export function hints(s) {
   const at = new Map(), ps = parents(s); for (const id of ps) s.all[id].r.forEach((r, i) => { const k = r; if (!at.has(k)) at.set(k, []); at.get(k).push([id, i]); });
   const star = ps.flatMap((id) => s.all[id].r.map((r, i) => [id, i, r])).filter((x) => kindOf(x[2]) === K.HOSHI), ok = [];
   for (const [r, l] of at) for (const [id, i] of l) if (l.some((x) => x[0] !== id) || (kindOf(r) !== K.HOSHI && star.some((x) => x[0] !== id && levelOf(x[2]) === levelOf(r))) || (kindOf(r) === K.HOSHI && ps.some((q) => q !== id && s.all[q].r.some((y) => fits(r, y))))) ok.push([id, i, levelOf(r)]);
-  const lv = [...new Set(ok.map((x) => x[2]))].sort((a, b) => b - a).slice(0, 1); return new Set(ok.filter((x) => lv.includes(x[2])).map((x) => `${x[0]}/${x[1]}`));
+  const lv = [...new Set(ok.map((x) => x[2]))].sort((a, b) => b - a).slice(0, 1); const chain = chains(s), out = new Set([...ok.filter((x) => lv.includes(x[2])).map((x) => `${x[0]}/${x[1]}`), ...chain]); out.chain = chain; return out;
 }
 // 目当て（この文をそのまま画面に出す）と、今やること
 export const GOAL = 'てっぺんの湯で寝ているぬしより強い子を、日が尽きる前に生む';
@@ -148,12 +156,14 @@ export function nextTask(s) {
   if (s.late) return { id: 'late', text: '日がくれた' };
   return { id: 'breed', text: 'コブを1つ押す' };
 }
+// いどむ：湯の席より長い子は入れない。over＝多いコブの数、strong＝席をのぞけば勝てる
+export function duel(rings, f) { const r = battle(rings, f.rings), over = f.seat ? Math.max(0, rings.length - f.seat) : 0; return { ...r, win: r.win && !over, strong: r.win, over }; }
 // だれが勝てるか。勝てる子がいなければ、いちばん惜しい子
 export function bestFor(s, foe) {
   let best = null;
   for (const id of s.bath) {
-    const r = battle(s.all[id].r, s.foes[foe].rings);
-    if (!best || (r.win && !best.r.win) || (r.win === best.r.win && (r.win ? r.left > best.r.left : r.need < best.r.need))) best = { id, r };
+    const r = duel(s.all[id].r, s.foes[foe]);
+    if (!best || (r.win && !best.r.win) || (r.win === best.r.win && (r.win ? r.left > best.r.left : r.over !== best.r.over ? r.over < best.r.over && r.strong : r.need < best.r.need))) best = { id, r };
   }
   return best;
 }

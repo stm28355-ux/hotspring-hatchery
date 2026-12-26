@@ -1,6 +1,6 @@
 // 人のまねのボット。心臓部と同じ関数で遊ぶ。ねらいと測った値は docs/plan.md の「人のまねのボット」。
-import { KINDS, battle, fits, kindOf, quick, levelOf, sumOf } from './rules.js';
-import { act, bestFor, hints, isOver, newGame, parents, poolsOpen } from './game.js';
+import { KINDS, fits, kindOf, quick, levelOf, sumOf } from './rules.js';
+import { act, bestFor, bossOf, duel, hints, isOver, newGame, parents, poolsOpen } from './game.js';
 import { PLACES } from './places.js';
 import { rand } from './rng.js';
 
@@ -32,15 +32,15 @@ export function fightIfCan(s) { for (let f = 0; f < s.foes.length; f++) if (!s.f
 // さめた湯を、湯の花であたためる（長くさめる湯から）
 export const warmUp = (s, keep = 0) => { if (s.flowers <= keep) return null; const p = Object.entries(s.cool).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0]; return p ? { t: 'warm', pool: p[0] } : null; };
 
-const straight = (o = {}) => (s) => { const ps = o.guests === false ? s.bath : parents(s), pools = o.pools ? poolsOpen(s).filter(o.pools) : undefined; return clean(top(moves(s, { only: same, ps, pools }), biggest)) ?? clean(whole(s, ps)); };
+const straight = (o = {}) => (s) => { const ps = o.guests === false ? s.bath : parents(s), pools = o.pools ? poolsOpen(s).filter(o.pools) : undefined; const boss = bossOf(s), l = [...moves(s, { only: same, ps, pools })]; return clean(l.find((m) => duel(m.kids[0].rings, boss).win) ?? top(l, biggest)) ?? clean(whole(s, ps)); };
 const looker = (o = {}) => (s) => {
   const open = s.foes.map((f, i) => i).filter((i) => !s.foes[i].out), pools = o.pools ? poolsOpen(s).filter(o.pools) : undefined;
-  const good = top((function* () { for (const m of moves(s, { pools })) { let v = 0; for (const f of open) if (battle(m.kids[0].rings, s.foes[f].rings).win) v += sumOf(s.foes[f].rings); if (v) yield { m, v: v * 1e6 + kidSum(m) }; } })(), (x) => x.v);
+  const good = top((function* () { for (const m of moves(s, { pools })) { let v = 0; for (const f of open) if (duel(m.kids[0].rings, s.foes[f]).win) v += sumOf(s.foes[f].rings); if (v) yield { m, v: v * 1e6 + kidSum(m) }; } })(), (x) => x.v);
   return good ? clean(good.m) : straight(o)(s);
 };
 const again = (o = {}) => (s) => {
     const seen = new Set(), cand = [], key = (m) => (m.pool === 'kagami' ? '2:' : '') + m.kids[0].rings.join(), add = (l, max) => { for (const [, m] of l) { const k = key(m); if (seen.has(k)) continue; seen.add(k); cand.push(m); if (cand.length >= max) break; } };
-    const pools = o.pools ? poolsOpen(s).filter(o.pools) : undefined; add([...moves(s, { pools })].map((m) => [kidSum(m), m]).sort((x, y) => y[0] - x[0]), 40); add([...moves(s, { pools: ['maru'] })].map((m) => [ladder(m.kids[0].rings), m]).sort((x, y) => y[0] - x[0]), 60);
+    const pools = o.pools ? poolsOpen(s).filter(o.pools) : undefined; const all = [...moves(s, { pools })], open = s.foes.filter((f) => !f.out); add(all.filter((m) => open.some((f) => duel(m.kids[0].rings, f).win)).map((m) => [kidSum(m), m]).sort((x, y) => y[0] - x[0]), 20); add(all.map((m) => [kidSum(m), m]).sort((x, y) => y[0] - x[0]), 55); add([...moves(s, { pools: ['maru'] })].map((m) => [ladder(m.kids[0].rings), m]).sort((x, y) => y[0] - x[0]), 75);
     return clean(top(cand, (m) => { let n = act(s, clean(m)); const f = fightIfCan(n); if (f) n = act(n, f); if (n.over === 'win') return Infinity; const m2 = top(moves(n, { pools: o.pools ? poolsOpen(n).filter(o.pools) : undefined }), kidSum); return m2 ? kidSum(m2) + 0.3 * kidSum(m) : 0; }));
 };
 export const make = (kind, o = {}) => ({ pick: kind === 'やり直す人' ? again(o) : (kind === 'looker' ? looker : straight)(o), side: o.warm === false ? null : (s) => warmUp(s) });
