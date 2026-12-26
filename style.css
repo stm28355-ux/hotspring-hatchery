@@ -1,0 +1,59 @@
+/* もんすた湯の見た目。絵はほとんど canvas（src/ui/view.js・show.js）。ここは、手ぬぐいの1行・手桶のボタン・木の札だけ */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root { --f: "Meiryo", "Hiragino Sans", "Noto Sans JP", sans-serif; --n: "Bahnschrift", "DIN Alternate", "Roboto Condensed", var(--f); --ink: #4b3a2c; --u: clamp(11px, 2.1vh, 21px); }
+html, body { height: 100%; overflow: hidden; }
+body { margin: 0; background: #bfe9f5; color: var(--ink); font: 400 var(--u)/1.45 var(--f); user-select: none; -webkit-user-select: none; touch-action: none; }
+img { -webkit-user-drag: none; }
+#cv { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+button { font: 700 var(--u)/1.1 var(--f); color: inherit; cursor: pointer; }
+
+/* 目当て：上の左。いつも同じ所 */
+#goal { position: fixed; left: 1vw; top: 1vh; margin: 0; max-width: 47vw; font-weight: 700; color: #fff; paint-order: stroke; -webkit-text-stroke: 0.28em #1f5d74; }
+
+/* 手ぬぐい（今やること）と手桶。下の右 */
+#bar, #goal { pointer-events: none; } #tools button { pointer-events: auto; }
+#bar { position: fixed; left: 50.6vw; right: 0.8vw; bottom: 0.8vh; height: 8.6vh; display: flex; gap: 0.7vw; align-items: stretch; }
+#say { flex: 1; margin: 0; min-width: 0; padding: 0 0.9vw; display: flex; flex-direction: column; justify-content: center; color: var(--ink); background: linear-gradient(#5fc3dd 0 0) 0 0/100% 4px no-repeat, linear-gradient(#5fc3dd 0 0) 0 100%/100% 4px no-repeat, #fffef8; box-shadow: 0 2px 0 #00000030; clip-path: polygon(0 0, 100% 0, 99% 25%, 100% 50%, 99% 75%, 100% 100%, 0 100%, 1% 75%, 0 50%, 1% 25%); line-height: 1.25; }
+#say { position: relative; padding-right: 5em; } #say b, #say span { white-space: nowrap; } #say b { font-size: 1.02em; } #say span { font-size: 0.92em; color: #7a6a58; } #say i { position: absolute; right: 1.1em; top: 50%; translate: 0 -50%; font: 700 1.05em/1.1 Bahnschrift, Meiryo, sans-serif; color: #2b6f8a; text-align: center; } #say i.few { color: #d0402c; }
+#tools { display: flex; gap: 0.35vw; }
+#tools button { width: 4.1vw; min-width: 34px; padding: 0; display: grid; place-items: center; align-content: center; gap: 1px; font-size: max(11px, 0.76em); color: #4a2c14; border: 2px solid #6a3b16; border-radius: 5px 5px 12px 12px / 5px 5px 16px 16px; background: linear-gradient(#0000 26%, #a8693a 26% 32%, #0000 32% 72%, #a8693a 72% 78%, #0000 78%), repeating-linear-gradient(90deg, #f0c48a 0 11px, #e2b074 11px 13px); }
+#tools svg { width: 2.4em; height: 2em; display: block; stroke: #4a2c14; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#tools button b { background: #ffe9c6; padding: 0 0.2em; border-radius: 3px; white-space: nowrap; }
+#tools button:hover:not(:disabled) { filter: brightness(1.08); } #tools button:disabled { filter: grayscale(0.7) opacity(0.6); cursor: default; }
+
+body[data-two="1"] #say { visibility: hidden; } /* お盆（canvas）がこの場所に出る */
+
+/* 木の札（その場で決めるボタン） */
+#acts { position: fixed; display: flex; gap: 1vw; justify-content: center; }
+#acts button { min-width: 8.6em; min-height: 2.5em; padding: 0.35em 1.2em; font-size: 1.22em; color: #fff; border: 2px solid #4a2c14; border-radius: 6px; background: repeating-linear-gradient(0deg, #0000 0 9px, #0000001c 9px 10px), #a8693a; box-shadow: 0 3px 0 #4a2c14; }
+#acts button[data-main] { background: repeating-linear-gradient(0deg, #0000 0 9px, #0000001c 9px 10px), #d8452f; }
+#acts button:disabled { background: #b9a78c; color: #f3ead9; cursor: default; }
+#acts button:active:not(:disabled) { translate: 0 2px; box-shadow: 0 1px 0 #4a2c14; }
+body[data-act="match"] #acts { left: 1.2vw; width: 47.6vw; bottom: 6.4vh; }
+body[data-act="late"] #acts { left: 61vw; top: 8.2vh; gap: 0.6vw; }
+body[data-act="late"] #acts button { min-width: 0; min-height: 2.1em; padding: 0.1em 0.9em; font-size: 1.05em; }
+body[data-screen="result"] #acts { left: 0; right: 0; bottom: 2.4vh; }
+body:not([data-screen="play"]) #bar #say, body:not([data-screen="play"]) #goal { display: none; }
+body:not([data-screen="play"]) #bar { left: auto; }
+body[data-screen="title"] #bar, body[data-screen="result"] #bar { display: none; }
+
+/* 窓：のれんの下に出る、たたんだ手ぬぐい */
+.dlg-back { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: #1b4a5e99; }
+.dlg { position: relative; display: flex; flex-direction: column; width: min(94vw, 1080px); max-height: 94vh; background: #fffef8; border-radius: 3px; box-shadow: 0 14px 40px #0006; }
+.dlg header { flex: none; display: flex; align-items: center; height: 3.4em; padding: 0 4em 0 1.4em; color: #fff; background: radial-gradient(circle at 50% 100%, #fffef8 0.5em, #0000 0.55em) 0 0/2.4em 100%, #2b87a8; }
+.dlg h2 { margin: 0 0 0.5em; font-size: 1.3em; }
+.dlg header button { position: absolute; right: 0.7em; top: 0.35em; width: 2.5em; height: 2.2em; font-size: 1.1em; color: #fff; background: #1f6480; border: 2px solid #fff; border-radius: 6px; }
+.dlg [data-dlg=body] { overflow: auto; padding: 0.9em 1.4em 1.2em; }
+.dlg [data-dlg=foot]:empty { display: none; }
+.dlg[data-kind=settings] { width: min(94vw, 640px); }
+.set { display: grid; grid-template-columns: 11em 1fr; gap: 0.75em 1em; align-items: center; }
+.set input[type=range] { width: 100%; accent-color: #d8452f; } .set button, .set select { min-height: 2.3em; padding: 0.2em 0.9em; margin-right: 0.5em; font-size: 1em; border: 2px solid #8a5a34; border-radius: 6px; background: #ffe9c6; color: var(--ink); }
+.set textarea { grid-column: 1 / -1; width: 100%; height: 3.2em; font: 12px monospace; user-select: text; -webkit-user-select: text; } .set small { grid-column: 1 / -1; color: #7a6a58; }
+.gl { display: grid; grid-template-columns: 18em 1fr; gap: 1.4em; min-height: min(62vh, 440px); }
+.gl nav { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 0.45em; } .gl nav button { text-align: left; padding: 0.6em 0.5em; border: 0; border-left: 5px solid #cfe9f0; background: #eef8fb; border-radius: 0 6px 6px 0; } .gl nav button[aria-current] { background: #2b87a8; color: #fff; border-color: #d8452f; }
+.gl canvas { display: block; width: 100%; height: min(36vh, 270px); border-radius: 8px; background: #bfeaf0; } .gl h3 { margin: 0.6em 0 0.2em; font-size: 1.25em; } .gl p { margin: 0.2em 0; font-size: 1.04em; }
+.zu canvas { display: block; width: min(100%, calc((94vh - 9em) / 0.56)); margin: 0 auto; } .zu p { margin: 0.2em 0 0.4em; }
+[data-pick] { outline: 4px solid #ff5640; outline-offset: 2px; border-radius: 6px; }
+@media (max-height: 450px) { :root { --u: 11.5px; } #tools button { min-width: 32px; font-size: 10px; } #say { padding-right: 0.6em; } #say i { display: none; } #tools svg { width: 18px; height: 13px; stroke-width: 3; } .gl { grid-template-columns: 17em 1fr; gap: 1em; } .gl nav button { padding: 0.38em 0.4em; } .gl canvas { height: 40vh; } .dlg header { height: 2.9em; } #say span { display: none; } #acts button { min-height: 2.2em; } }

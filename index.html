@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>もんすた湯 Hotspring Hatchery</title>
+<meta name="description" content="コブとコブをつないで湯に入れると、モンスターが生まれる。つなぎ目から合体が続く、配合のゲーム">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='12' fill='%2349b8ee' stroke='%231c4f7d' stroke-width='2'/%3E%3Cpath d='M10 8q3-3 0-6M16 7q3-3 0-6M22 8q3-3 0-6' stroke='%238aa' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="title" data-face="段々の白い温泉1枚が画面ぜんぶ。くもった窓の指の字から始まり、体のコブを直に押して湯に入れる">
+<canvas id="cv" aria-label="温泉の景色"></canvas>
+<p id="goal"></p>
+<div id="bar">
+  <p id="say" aria-live="polite"><b></b><span></span><i></i></p>
+  <nav id="tools" aria-label="手桶のボタン"></nav>
+</div>
+<div id="acts"></div>
+<p id="read" class="sr" aria-live="polite"></p>
+<div id="dialog-root"></div>
+<script type="module" src="src/ui/main.js"></script>
+</body>
+</html>

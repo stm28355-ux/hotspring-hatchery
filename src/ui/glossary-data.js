@@ -1,0 +1,41 @@
+// 遊び方と用語集：1つにつき、図（canvas に本物の絵で描く）と、3行までの説明
+import { battle, breed, parse, sumOf } from '../core/rules.js';
+import { coat, digits, monster, short, spot, NUM } from './look.js';
+import { text, poolIcon, flower } from './view.js';
+import { drawMatch } from './show.js';
+import { COL } from './look.js';
+const L1 = { eye: 0, mouth: 0, pat: 0, acc: 'towel', ph: 0 }, L2 = { eye: 2, mouth: 3, pat: 2, acc: 'towel', ph: 1 }, L3 = { eye: 0, mouth: 3, pat: 2, acc: 'none', ph: 2 }, F = { eye: 5, mouth: 1, pat: 0, acc: 'band', ph: 1 };
+const O = { line: '#1f5d74' }, m = (c, t, L, x, y, r, o) => monster(c, parse(t), L, x, y, r, o);
+const ringAt = (c, i, x, y, r, col = '#e2503c') => { c.strokeStyle = '#fff'; c.lineWidth = r * 0.34; c.beginPath(); c.arc(spot(i, x, r), y, r * 1.12, 0, 7); c.stroke(); c.strokeStyle = col; c.lineWidth = r * 0.2; c.stroke(); };
+const ar = (c, x, y, s = 30) => text(c, '→', x, y, s, '#fff', O);
+const join = (a, i, b, j, pool = 'maru') => breed(parse(a), i, parse(b), j, pool)[0].rings;
+const poolFig = (id, a, i, b, j, base = 'maru') => (c, t) => { m(c, a, L1, 70, 72, 21, { t }); m(c, b, L2, 70, 200, 21, { t: t + 1 }); ringAt(c, i, 70, 72, 21); ringAt(c, j, 70, 200, 21, '#2b6fb3'); ar(c, 330, 135, 40); poolIcon(c, id, 440, 66, 30, t); monster(c, join(a, i, b, j, id), L3, 400, 150, 21, { t }); if (id === 'kagami') monster(c, [...join(a, i, b, j, id)].reverse(), L3, 430, 215, 17, { t: t + 1 }); else { c.save(); c.globalAlpha = 0.55; monster(c, join(a, i, b, j, base), L3, 420, 232, 13, { t }); c.restore(); text(c, 'まる湯なら', 372, 232, 13, '#fff', { a: 'right', ...O }); } };
+export const GLOSSARY = [
+  { group: '遊び方', items: [
+    { id: 'cycle', name: '遊び方', draw: (c, t) => { m(c, 'W2 L2', L1, 60, 60, 20, { t }); m(c, 'L2 F3', L2, 60, 140, 20, { t: t + 1 }); ringAt(c, 1, 60, 60, 20); ringAt(c, 0, 60, 140, 20, '#2b6fb3'); ar(c, 215, 100); monster(c, join('W2 L2', 1, 'L2 F3', 0), L3, 290, 100, 27, { t }); ar(c, 420, 100); m(c, 'W4 L1', F, 575, 100, 25, { t, flip: true }); text(c, '1 コブを2つ押す', 115, 205, 17, '#fff', O); text(c, '2 湯を押すと生まれる', 320, 205, 17, '#fff', O); text(c, '3 番人にいどむ', 540, 205, 17, '#fff', O); }, text: ['コブを2つ押して湯に入れると、つながった子が生まれる。1回で1日たつ。', '番人に勝つと、仲間になり、湯があく。', '目当ては、日が尽きる前に、ぬしより強い子を生むこと。'] },
+    { id: 'chain', name: 'チェイン', draw: (c, t) => { m(c, 'F3 L2', L1, 60, 60, 22, { t }); m(c, 'L2 W4', L2, 60, 150, 22, { t: t + 1 }); ringAt(c, 1, 60, 60, 22); ringAt(c, 0, 60, 150, 22, '#2b6fb3'); ar(c, 225, 105); m(c, 'F3 F3 W4', L3, 290, 60, 19, { t }); ar(c, 330, 112, 22); m(c, 'W4 W4', L3, 300, 160, 19, { t }); ar(c, 445, 160); monster(c, join('F3 L2', 1, 'L2 W4', 0), L3, 530, 110, 38, { t }); text(c, '3チェイン', 560, 200, 26, '#ffe066', { line: '#8a3a1c' }); }, text: ['同じ種で同じ数のコブがぶつかると、合体して1段上がり、次の種に変わる。', '変わったコブが、またとなりと同じなら、合体が続く。', '2回続くごとに、おまけで1段上がる。'] },
+    { id: 'cut', name: 'どこで切るか', draw: (c, t) => { m(c, 'W4 F1 L3', L1, 70, 70, 24, { t, alpha: (i) => (i <= 0 ? 1 : 0.3) }); m(c, 'L1 W4 F2', L2, 70, 180, 24, { t: t + 1, alpha: (i) => (i >= 1 ? 1 : 0.3) }); ringAt(c, 0, 70, 70, 24); ringAt(c, 1, 70, 180, 24, '#2b6fb3'); ar(c, 330, 125, 40); monster(c, join('W4 F1 L3', 0, 'L1 W4 F2', 1), L3, 430, 125, 32, { t }); }, text: ['先に押した子は、頭から押したコブまで。あとの子は、押したコブからしっぽまで。', '薄くなった所は、子に入らない。入替を押すと、頭としっぽが逆になる。', '親はいなくならない。子のコブは7つまで。'] },
+    { id: 'guest', name: '客と旅じたく', draw: (c, t) => { c.fillStyle = '#b07a45'; c.fillRect(30, 92, 580, 20); m(c, 'W1 L2', { ...L1, acc: 'none' }, 80, 72, 22, { t }); m(c, 'F2 W1', { ...L2, acc: 'none' }, 270, 72, 22, { t: t + 1 }); m(c, 'L3 F1', { ...L3 }, 460, 72, 22, { t: t + 2 }); text(c, '入口の客', 90, 130, 16, '#fff', O); m(c, 'L2 W2 F1', L1, 230, 195, 24, { t }); text(c, 'いっぱいになると、旅に出る', 420, 225, 16, '#fff', O); }, text: ['入口の客も、親に選べる。毎日1匹が帰り、1匹が来る。', '手持ちは8匹まで。いっぱいの時に生まれると、かばんの子が旅に出る。', '旅に出る子は、右クリックか長く押すと替えられる。'] },
+    { id: 'star', name: '★と戻す', draw: (c, t) => { m(c, 'F6 W5 L4 F3', { ...L1, acc: 'crown' }, 230, 130, 32, { t }); text(c, '★★★', 320, 45, 44, '#ffcf3f', { line: '#8a5a1c' }); }, text: ['勝つと★1つ。ロープの星の日までに勝つと、★2つ、★3つ。', 'もどすは、何回でも使える。日も戻る。', 'おなじ湯をもう一度えらぶと、番人も客も同じ。'] },
+  ] },
+  { group: '力くらべ', items: [
+    { id: 'edge', name: '相性', draw: (c, t) => { const P = [[320, 60], [430, 190], [210, 190]]; [0, 1, 2].forEach((k) => { const [x, y] = P[k], [X, Y] = P[(k + 1) % 3]; c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = 'round'; const dx = X - x, dy = Y - y, d = Math.hypot(dx, dy), a = [x + dx / d * 50, y + dy / d * 50], b = [X - dx / d * 58, Y - dy / d * 58]; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); const n = Math.atan2(dy, dx); c.beginPath(); c.moveTo(b[0] + Math.cos(n) * 16, b[1] + Math.sin(n) * 16); c.lineTo(b[0] + Math.cos(n + 2.3) * 18, b[1] + Math.sin(n + 2.3) * 18); c.lineTo(b[0] + Math.cos(n - 2.3) * 18, b[1] + Math.sin(n - 2.3) * 18); c.closePath(); c.fillStyle = '#fff'; c.fill(); }); [0, 1, 2].forEach((k) => coat(c, k * 32 + 4, P[k][0], P[k][1] + Math.sin(t * 2 + k) * 2, 34)); text(c, '矢印の先が、元に ×2', 560, 125, 15, '#fff', O); }, text: ['合体すると、矢印の先の種に変わる。', '力くらべでは、矢印の先の種が、元の種に2倍つよい。逆は半分。', 'ミズ→ハッパ→ホノオ→ミズ。'] },
+    { id: 'battle', name: '力くらべ', draw: (c, t) => { const a = parse('L3 F2'), b = parse('W3 F1'); c.save(); c.translate(-28, -8); c.scale(1.02, 1.02); drawMatch(c, 1345, 262, { mine: a, foe: b, lm: L1, lf: F, res: battle(a, b), boss: false }, t); c.restore(); }, text: ['頭のコブからぶつかる。大きい方が残り、残った数で次のコブに当たる。', '日はたたない。勝てる時だけいどめて、負けて失う物はない。', 'つよいコブが頭にあるかで、結果が変わる。'] },
+  ] },
+  { group: '湯', items: [
+    { id: 'pools', name: 'あいた湯', draw: (c, t) => { ['soroi', 'kagami', 'atsu', 'niji', 'naga', 'fukure'].forEach((id, i) => { const x = 110 + (i % 3) * 210, y = 65 + Math.floor(i / 3) * 115; c.beginPath(); c.ellipse(x, y, 82, 40, 0, 0, 7); c.fillStyle = '#2fb7c9'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 6; c.stroke(); poolIcon(c, id, x, y, 27, t); }); }, text: ['番人に勝つと、その番人の湯があく。湯ごとに力がちがう。', '使うと何日かさめる。まる湯だけは、いつでも使える。', 'さめた湯を押すと、湯の花を1つ使って、すぐあたためる。'] },
+    { id: 'soroi', name: 'そろい湯', draw: poolFig('soroi', 'F4 W2', 1, 'L2 L3', 0), text: ['種がちがっても、数が同じなら合体する。', '種は、頭がわの子の物になる。使うと3日さめる。'] },
+    { id: 'kagami', name: 'かがみ湯', draw: poolFig('kagami', 'F3 W2', 1, 'W2 L1', 0), text: ['頭としっぽが逆の子も、いっしょに生まれる。', '2匹をつなぐと、まん中から外へチェインが続きやすい。使うと3日さめる。'] },
+    { id: 'atsu', name: 'あつ湯', draw: poolFig('atsu', 'W3 L2', 1, 'L2 F1', 0), text: ['合体が終わったコブが、もう1段上がる。種も1つ進む。', '上がった先で、また合体が続くことがある。使うと3日さめる。'] },
+    { id: 'niji', name: 'にじ湯', draw: poolFig('niji', 'F3 W4', 1, 'W2 F1', 0), text: ['生まれる子のコブが、大きい順にならび、種もチェインの順になる。', '数が1段ずつ下がる体なら、しっぽで合体すると、頭まで続く。', '使うと2日さめる。'] },
+    { id: 'naga', name: 'なが湯', draw: poolFig('naga', 'W4 F1 L3', 0, 'L1 W4 F2', 1), text: ['切ったコブも、しっぽにつく。何も捨てずに、好きな所でつなげる。', 'コブは9つまで。ほかの湯では7つまで。使うと2日さめる。'] },
+    { id: 'fukure', name: 'ふくれ湯', draw: poolFig('fukure', 'F3 W2', 1, 'L4 F1', 0), text: ['生まれる子のコブが、ぜんぶ1段上がる。力が2倍になる。', '種も1つ進む。使うと5日さめる。'] },
+    { id: 'flower', name: '湯の花', draw: (c, t) => { for (let i = 0; i < 5; i++) flower(c, 120 + i * 100, 120 + Math.sin(t * 2 + i) * 8, 36); }, text: ['さめた湯を、すぐあたためる。', '新しい種類が3つ生まれるごとに1つ。湯のない番人に勝っても1つ。'] },
+  ] },
+  { group: 'めずらしいコブ', items: [
+    { id: 'hoshi', name: 'ホシ', draw: (c, t) => { m(c, 'W3 S2', L1, 60, 70, 26, { t }); m(c, 'L2 F4', L2, 60, 180, 26, { t: t + 1 }); ringAt(c, 1, 60, 70, 26); ringAt(c, 0, 60, 180, 26, '#2b6fb3'); ar(c, 290, 125, 40); monster(c, join('W3 S2', 1, 'L2 F4', 0), L3, 400, 125, 34, { t }); }, text: ['数が同じなら、どの種とも合体する。相手の種になって、次の種へ進む。', '力くらべでは、どの種とも相性なし。'] },
+    { id: 'toge', name: 'トゲ', draw: (c, t) => { m(c, 'T2 L3', L1, 370, 90, 32, { t }); m(c, 'W5 L1', F, 250, 90, 32, { t, flip: true }); coat(c, 5, 170, 200, 26); digits(c, '32', 170, 203, 26, COL[0].line); ar(c, 255, 200); coat(c, 4, 340, 200, 26); digits(c, '14', 340, 203, 26, COL[0].line); text(c, '32 − 4 → 28 → 半分', 480, 200, 17, '#fff', O); }, text: ['力くらべではじけると、相手の先頭のコブを半分にする。', '小さくても、大きな相手に効く。トゲはトゲどうしで合体する。'] },
+    { id: 'rappa', name: 'ラッパ', draw: (c, t) => { m(c, 'R2 F4 W3', L1, 160, 100, 36, { t, show: (i) => (i === 1 ? '32' : null) }); text(c, '16 が 32 になる', 320, 200, 24, '#ffe066', { line: '#8a3a1c' }); }, text: ['力くらべで、すぐ後ろのコブが2倍になる。', 'ラッパの後ろに、一番大きいコブを置くと強い。ラッパはラッパどうしで合体する。'] },
+  ] },
+];
+void short; void NUM; void sumOf;
